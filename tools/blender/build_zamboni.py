@@ -378,8 +378,39 @@ cyl(sw, "Gold", (0, 0.19, 0), 0.02, 0.022, "X", 16)
 swo = finish(sw, "SteeringWheel", MATS)
 swo.location = hub + Vector((0, SHIFT_Y, 0))
 swo.rotation_euler = (TILT, 0, 0)
+# Diagonal crease lines across the tank, lid, trim and handles. Cutting the
+# assembled mesh keeps all these parts aligned as the hood folds on impact.
+folds = [(0.30, 0), (0.76, 0.21), (0.95, 0.01), (1.24, 0.32), (1.46, -0.08), (1.69, 0.05), (2.15, -0.2)]
+for y, _ in folds[:-1]:
+    bmesh.ops.bisect_plane(
+        body,
+        geom=[*body.verts, *body.edges, *body.faces],
+        plane_co=(0, y, 0),
+        plane_no=(0.13, 1, 0),
+        dist=0.00001,
+    )
+
 body_obj = finish(body, "Body", MATS)
-body_obj.data.transform(Matrix.Translation((0, SHIFT_Y, 0)))
+body_obj.shape_key_add(name="Basis")
+wreck = body_obj.shape_key_add(name="Crumple")
+wreck.value = 0.0
+for v in wreck.data:
+    x, y, z = v.co
+    d = y + 0.13 * x
+    if d <= folds[0][0]:
+        continue
+    for (a, lo), (b, hi) in itertools.pairwise(folds):
+        if d <= b:
+            break
+    lift = lo + (hi - lo) * (d - a) / (b - a)
+    hood = min(1, max(0, (z - 1.02) / 0.46))
+    # Buckle the top, crush the grille and twist the bumper down at one end.
+    nose = max(0, (y - 1.55) / 0.48)
+    v.co.y -= 0.27 * (d - 0.30) * hood + nose * (0.17 + 0.08 * x) * (1 - hood)
+    v.co.z += lift * hood * (1 - 0.23 * x) - nose * (0.08 + 0.13 * x) * (1 - hood)
+    v.co.x += 0.10 * lift * hood + 0.04 * nose
+
+body_obj.data.transform(Matrix.Translation((0, SHIFT_Y, 0)), shape_keys=True)
 # Keep controls and lamp aligned with the chassis during braking and cornering.
 swo.parent = body_obj
 lens.parent = body_obj
@@ -449,6 +480,7 @@ bpy.ops.export_scene.gltf(
     export_format="GLB",
     export_yup=True,
     export_apply=False,
+    export_try_sparse_sk=True,
     export_cameras=False,
     export_lights=False,
 )

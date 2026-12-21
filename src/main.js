@@ -11,6 +11,7 @@ import { IceSurface } from './ice.js';
 import { Zamboni, buildFallbackZamboni } from './zamboni.js';
 import { buildFallbackArena, createLighting, prepareArena } from './arena.js';
 import { CameraRig } from './camera.js';
+import { BoardCrash } from './crash.js';
 import { Input } from './input.js';
 import { Hud, formatTime, renderStars } from './hud.js';
 import { GameAudio } from './audio.js';
@@ -50,6 +51,7 @@ zamboni.setModel(buildFallbackZamboni());
 scene.add(zamboni.root);
 
 const rig = new CameraRig(zamboni);
+const crash = new BoardCrash(scene, zamboni);
 const input = new Input(renderer.domElement);
 const hud = new Hud(ice);
 const audio = new GameAudio();
@@ -243,6 +245,7 @@ ui.resultsLevels.addEventListener('click', () => showMainMenu());
 input.onGesture(() => audio.start());
 
 function restart() {
+  crash.clear();
   ice.reset();
   zamboni.reset(START.x, START.z, START.headingFacingPositiveX);
   zamboni.gateOpen = true;
@@ -262,6 +265,7 @@ function restart() {
 }
 
 function showResults() {
+  ui.results.classList.toggle('board-crash', crash.active);
   ui.resultsLevel.textContent = game.level.name;
   ui.results.classList.toggle('failed', game.crashed);
   ui.resultsStars.hidden = game.crashed;
@@ -352,8 +356,8 @@ function handleWallContact() {
   const hit = zamboni.wallHit;
   if (!hit || game.phase === 'finished' || game.phase === 'title') return;
   if (hit.speed >= COLLISION.crashSpeed) {
-    if (hit.boards) boardMarks.addDent(hit.x, hit.z, hit.nx, hit.nz, 1.3);
-    failRun('Crashed into the boards', 'Too hard, too straight. Run over.');
+    if (hit.boards) crash.start(hit, game.simTime);
+    failRun('Crashed into the boards');
   } else if (hit.speed >= COLLISION.dentSpeed) {
     if (hit.boards) boardMarks.addDent(hit.x, hit.z, hit.nx, hit.nz, 0.4 + 0.25 * hit.speed);
     if (game.simTime - game.lastDentToast > COLLISION.dentToastSeconds) {
@@ -365,7 +369,7 @@ function handleWallContact() {
   }
 }
 
-function failRun(title, note) {
+function failRun(title, note = '') {
   game.phase = 'finished';
   game.crashed = true;
   game.result = null;
@@ -382,6 +386,10 @@ function failRun(title, note) {
 const IDLE_KEYS = { forward: false, back: false, left: false, right: false, brake: true };
 
 function simStep(dt) {
+  if (crash.active) {
+    game.simTime += dt;
+    return;
+  }
   let keys = input.keys;
   if (!isPlaying()) keys = IDLE_KEYS;
 
@@ -473,6 +481,7 @@ function renderFrame(frameDt, alpha, force = false) {
   ui.lookHint.classList.toggle('hidden', input.locked || !isPlaying() || game.paused);
   const title = game.phase === 'title';
   if (title) stageMenu();
+  if (crash.active) crash.update(game.simTime, reducedMotion.matches);
   scene.fog = title ? menuFog : arenaFog;
   lighting.followTarget(zamboni.root.position);
   ice.update(game.simTime, force);
@@ -483,7 +492,7 @@ function renderFrame(frameDt, alpha, force = false) {
     game.impact = 0;
   }
   scene.updateMatrixWorld();
-  const camera = title ? menuCamera : rig.camera;
+  const camera = title ? menuCamera : crash.active ? crash.camera : rig.camera;
   ice.renderMirror(renderer, scene, camera, title);
   renderer.render(scene, camera);
 }
@@ -509,6 +518,7 @@ function onResize() {
   // Frame the machine alongside the controls, or above them on tall screens.
   const { innerWidth: w, innerHeight: h } = window;
   const portrait = portraitMenu.matches;
+  crash.resize(w, h, portrait);
   const aspect = w / h;
   const compact = !portrait && w <= 760;
   const framing = portrait ? Math.min(aspect * 0.82, 0.52) : Math.min(aspect * (compact ? 0.385 : 0.51), 1.05);
