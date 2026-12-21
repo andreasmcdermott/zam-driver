@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ICE, MASK, RINK } from './config.js';
 import { canvasRoundedRect, isInsideRink, roundedRectShape } from './rink.js';
 
@@ -163,7 +164,28 @@ export class IceSurface {
     this.maskTexture.needsUpdate = true;
   }
 
+  renderMirror(renderer, scene, camera) {
+    this.mirror.onBeforeRender(renderer, scene, camera);
+    this.mirrorUniforms.matrix.value
+      .copy(this.mirror.material.uniforms.textureMatrix.value)
+      .multiply(this.mirrorInverse);
+  }
+
+  resizeMirror(width, height) {
+    const s = ICE.mirrorTextureScale;
+    this.mirror.getRenderTarget().setSize(Math.round(width * s), Math.round(height * s));
+  }
+
   #buildMesh() {
+    this.mirror = new Reflector(new THREE.PlaneGeometry(1, 1), { clipBias: 0.003 });
+    this.mirror.rotation.x = -Math.PI / 2;
+    this.mirror.updateMatrixWorld();
+    this.mirrorInverse = this.mirror.matrixWorld.clone().invert();
+    this.mirrorUniforms = {
+      map: { value: this.mirror.getRenderTarget().texture },
+      matrix: { value: new THREE.Matrix4() },
+    };
+
     const geometry = new THREE.ShapeGeometry(roundedRectShape(HX, HZ, RINK.cornerRadius), 32);
     const pos = geometry.attributes.position;
     const uv = geometry.attributes.uv;
@@ -182,7 +204,16 @@ export class IceSurface {
       shader.uniforms.iceUsedMap = { value: this.usedTexture };
       shader.uniforms.iceMaskMap = { value: this.maskTexture };
       shader.uniforms.iceRough = { value: new THREE.Vector3(ICE.roughnessUsed, ICE.roughnessFresh, ICE.roughnessWet) };
-      shader.uniforms.iceWetDarken = { value: ICE.wetDarken };
+      shader.uniforms.iceDarken = { value: new THREE.Vector2(ICE.freshDarken, ICE.wetDarken) };
+      shader.uniforms.iceMirrorAmount = { value: new THREE.Vector3(ICE.mirrorFresh, ICE.mirrorWet, ICE.mirrorFacingFraction) };
+      shader.uniforms.iceMirror = this.mirrorUniforms.map;
+      shader.uniforms.iceMirrorMatrix = this.mirrorUniforms.matrix;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform mat4 iceMirrorMatrix;\nvarying vec4 vIceMirror;')
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvIceMirror = iceMirrorMatrix * modelMatrix * vec4( transformed, 1.0 );',
+        );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
@@ -190,20 +221,31 @@ export class IceSurface {
 uniform sampler2D iceUsedMap;
 uniform sampler2D iceMaskMap;
 uniform vec3 iceRough;
-uniform float iceWetDarken;`,
+uniform vec2 iceDarken;
+uniform vec3 iceMirrorAmount;
+uniform sampler2D iceMirror;
+varying vec4 vIceMirror;`,
         )
         .replace(
           '#include <map_fragment>',
           `vec2 iceMaskUv = vec2( vMapUv.x, 1.0 - vMapUv.y );
 vec2 iceMask = texture2D( iceMaskMap, iceMaskUv ).rg;
 vec4 iceClean = texture2D( map, vMapUv );
-iceClean.rgb *= 1.0 - iceWetDarken * iceMask.g;
+iceClean.rgb *= 1.0 - mix( iceDarken.x, iceDarken.y, iceMask.g );
 vec4 iceUsed = texture2D( iceUsedMap, vMapUv );
 diffuseColor *= mix( iceUsed, iceClean, iceMask.r );`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           'float roughnessFactor = mix( iceRough.x, mix( iceRough.y, iceRough.z, iceMask.g ), iceMask.r );',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `float iceFacing = saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
+float iceFresnel = iceMirrorAmount.z + ( 1.0 - iceMirrorAmount.z ) * pow( 1.0 - iceFacing, 3.0 );
+float iceMirrorMix = iceMask.r * mix( iceMirrorAmount.x, iceMirrorAmount.y, iceMask.g ) * iceFresnel;
+outgoingLight = mix( outgoingLight, texture2DProj( iceMirror, vIceMirror ).rgb, iceMirrorMix );
+#include <opaque_fragment>`,
         );
     };
 

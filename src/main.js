@@ -209,6 +209,8 @@ function renderFrame(frameDt, alpha, force = false) {
     audio.thump(game.impact);
     game.impact = 0;
   }
+  scene.updateMatrixWorld();
+  ice.renderMirror(renderer, scene, rig.camera);
   renderer.render(scene, rig.camera);
 }
 
@@ -230,8 +232,11 @@ function frame() {
 function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   rig.setAspect(window.innerWidth / window.innerHeight);
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  ice.resizeMirror(size.x, size.y);
 }
 window.addEventListener('resize', onResize);
+onResize();
 
 function rebuildEnvironment() {
   const hidden = [ice.mesh, zamboni.root];
