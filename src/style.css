@@ -359,14 +359,6 @@ input:focus-visible {
   color: transparent;
 }
 
-.tagline {
-  margin: 0;
-  max-width: 420px;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
 .main-columns {
   display: flex;
   gap: clamp(24px, 5vw, 64px);
