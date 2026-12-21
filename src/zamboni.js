@@ -84,6 +84,8 @@ export class Zamboni {
     this.wheelRadius = VEHICLE.defaultWheelRadius;
     this.conditionerLocal = new THREE.Vector3(...VEHICLE.defaultConditioner);
     this.brushParts = [];
+    this.levers = [];
+    this.conditionerDown = false;
     this.gateOpen = false;
     this.brushAngle = 0;
     this.brushReach = 0;
@@ -173,6 +175,12 @@ export class Zamboni {
       .map((node) => ({ node, restX: node.position.x, spins: node.name === 'BoardBrush' }));
     const brush = this.brushParts.find((p) => p.spins);
     if (brush) this.brushLocal = { x: brush.restX, z: brush.node.position.z };
+
+    this.levers = [
+      { node: findNode(model, 'Lever_Conditioner'), engaged: () => this.conditionerDown },
+      { node: findNode(model, 'Lever_Brush'), engaged: () => this.brushOut },
+    ].filter((lever) => lever.node);
+    for (const lever of this.levers) lever.node.rotation.x = VEHICLE.leverThrow;
 
     const mount = findNode(model, 'CameraMount');
     if (mount && mount.parent) {
@@ -387,6 +395,11 @@ export class Zamboni {
     for (const part of this.brushParts) {
       part.node.position.x = part.restX - this.brushReach;
       if (part.spins) part.node.rotation.y = this.brushAngle;
+    }
+
+    for (const lever of this.levers) {
+      const target = lever.engaged() ? -V.leverThrow : V.leverThrow;
+      lever.node.rotation.x = approach(lever.node.rotation.x, target, V.leverRate * frameDt);
     }
 
     const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);

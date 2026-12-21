@@ -275,6 +275,7 @@ function snapshot() {
 }
 
 function renderFrame(frameDt, alpha, force = false) {
+  zamboni.conditionerDown = game.conditionerDown;
   zamboni.updateVisuals(alpha, frameDt, game.simTime);
   gate.update(frameDt);
   rig.update(frameDt, input.consumeMouse(), input.standing);

@@ -108,6 +108,8 @@ export const VEHICLE = {
   brushReach: 0.5,
   brushDiscRadius: 0.3,
   brushSpringRate: 2.5,
+  leverThrow: 0.38,
+  leverRate: 4,
   defaultBrush: [-0.75, 0.05],
   brushExtendRate: 1.5,
   brushSpinRate: 14,

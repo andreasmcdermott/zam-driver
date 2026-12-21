@@ -301,13 +301,20 @@ for i, mat in enumerate(("Instrument", "Gold", "TailLight")):
     p = Vector((-0.051, -0.56, 1.52)) + up * 0.071 * i
     rod(body, "Rubber", p - normal * 0.04, p + normal * 0.02, 0.031)
     rod(body, mat, p + normal * 0.02, p + normal * 0.027, 0.021)
+LEVERS = []
 panel("Navy", 0.122, 0.367, -0.986, -0.458, 1.394, 1.449)
 for i in range(3):
     x = 0.17 + 0.073 * i
     panel("Rubber", x - 0.024, x + 0.024, -0.936, -0.52, 1.444, 1.46)
+    if i < 2:
+        lever = bmesh.new()
+        rod(lever, "Chrome", (0, 0, 0), (0, 0, 0.22), 0.012)
+        cyl(lever, ("TailLight", "Gold")[i], (0, 0, 0.22), 0.032, 0.079, "Z", 12, 0.012)
+        LEVERS.append((lever, ("Lever_Conditioner", "Lever_Brush")[i], (x, -0.726 + SHIFT_Y, 1.45)))
+        continue
     p = (x, -0.775 + 0.065 * i, 1.665)
     rod(body, "Chrome", (x, -0.726, 1.45), p, 0.012)
-    cyl(body, ("TailLight", "Gold", "Rubber")[i], p, 0.032, 0.079, "Z", 12, 0.012)
+    cyl(body, "Rubber", p, 0.032, 0.079, "Z", 12, 0.012)
 
 # Rear lamps, lift cylinders, feed hoses, conditioner housing and dragging towel.
 panel("Blue", -0.873, 0.873, -1.7, -1.566, 0.5, 0.947, 0.045)
@@ -375,6 +382,10 @@ body_obj.data.transform(Matrix.Translation((0, SHIFT_Y, 0)))
 # Keep controls and lamp aligned with the chassis during braking and cornering.
 swo.parent = body_obj
 lens.parent = body_obj
+for lever, name, pivot in LEVERS:
+    lever_obj = finish(lever, name, MATS)
+    lever_obj.location = pivot
+    lever_obj.parent = body_obj
 
 
 def wheel(name, side, y):
