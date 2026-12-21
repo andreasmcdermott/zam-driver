@@ -119,10 +119,11 @@ export const CAMERA = {
   maxYaw: (165 * Math.PI) / 180,
   maxPitch: (45 * Math.PI) / 180,
   recenterRate: 6,
-  chaseDistance: 9,
-  chaseHeight: 4.5,
-  chaseLookAhead: 3,
-  chaseSmoothing: 4,
+  standHeight: 0.5,
+  standLeanSide: 0.6,
+  standLeanForward: 0.3,
+  standMaxLookDown: (72 * Math.PI) / 180,
+  standRate: 6,
 };
 
 export const RENDER = {

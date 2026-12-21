@@ -13,7 +13,6 @@ const DRIVE_KEYS = {
 const ACTION_KEYS = {
   KeyE: 'conditioner',
   KeyQ: 'brush',
-  KeyC: 'camera',
   KeyV: 'recenter',
   KeyH: 'hud',
   KeyM: 'mute',
@@ -32,6 +31,7 @@ export class Input {
     this.locked = false;
     this.lockBlocked = false;
     this.dragging = false;
+    this.standButtons = new Set();
     this.handlers = new Set();
     this.gestureHandlers = new Set();
 
@@ -39,18 +39,24 @@ export class Input {
     window.addEventListener('keyup', (e) => this.#onKey(e, false));
     window.addEventListener('blur', () => {
       this.keyboard = EMPTY();
+      this.standButtons.clear();
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.element;
       if (this.locked) this.lockBlocked = false;
     });
     document.addEventListener('pointerlockerror', () => this.#lockFailed());
-    element.addEventListener('mousedown', () => {
-      this.dragging = true;
+    element.addEventListener('mousedown', (e) => {
+      if (e.button === 0) this.dragging = true;
     });
-    window.addEventListener('mouseup', () => {
-      this.dragging = false;
+    document.addEventListener('mousedown', (e) => {
+      if (e.button === 2 || (e.button === 0 && this.locked)) this.standButtons.add(e.button);
     });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.dragging = false;
+      this.standButtons.delete(e.button);
+    });
+    element.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
       if (!this.locked && !(this.lockBlocked && this.dragging)) return;
       this.mouseDX += e.movementX || 0;
@@ -101,6 +107,10 @@ export class Input {
       right: k.right || v.right,
       brake: k.brake || v.brake,
     };
+  }
+
+  get standing() {
+    return this.standButtons.size > 0;
   }
 
   consumeMouse() {

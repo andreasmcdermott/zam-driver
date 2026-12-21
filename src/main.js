@@ -43,7 +43,7 @@ const zamboni = new Zamboni();
 zamboni.setModel(buildFallbackZamboni());
 scene.add(zamboni.root);
 
-const rig = new CameraRig(scene, zamboni);
+const rig = new CameraRig(zamboni);
 const input = new Input(renderer.domElement);
 const hud = new Hud(ice);
 const audio = new GameAudio();
@@ -143,9 +143,6 @@ input.onAction((action) => {
       zamboni.brushOut = !zamboni.brushOut;
       hud.toast(zamboni.brushOut ? 'Board brush out' : 'Board brush in');
       break;
-    case 'camera':
-      hud.toast(rig.toggle() === 'first' ? 'Driver view' : 'Chase view');
-      break;
     case 'recenter':
       rig.recenter();
       break;
@@ -206,7 +203,7 @@ function snapshot() {
     conditionerDown: game.conditionerDown,
     brushOut: zamboni.brushOut,
     gateOpen: gate.open,
-    cameraMode: rig.mode,
+    standing: input.standing,
     models: { ...game.models },
     result: game.result,
     zamboni: { x: zamboni.x, z: zamboni.z, heading: zamboni.heading, speed: zamboni.speed, steer: zamboni.steer },
@@ -216,7 +213,7 @@ function snapshot() {
 function renderFrame(frameDt, alpha, force = false) {
   zamboni.updateVisuals(alpha, frameDt, game.simTime);
   gate.update(frameDt);
-  rig.update(frameDt, input.consumeMouse());
+  rig.update(frameDt, input.consumeMouse(), input.standing);
   ui.lookHint.textContent = input.lockBlocked
     ? 'Mouse capture is blocked in this window — drag to look around'
     : 'Click to capture the mouse and look around';
