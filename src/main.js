@@ -222,6 +222,7 @@ function restart() {
   game.time = 0;
   game.conditionerDown = false;
   game.patchNoticeShown = false;
+  game.patchLeft = false;
   game.lowWaterWarned = false;
   game.perfect = false;
   game.crashed = false;
@@ -284,15 +285,17 @@ function checkFinish() {
     if (zamboni.x < GATE.finishWhenPastX) finish();
     return;
   }
+  game.patchLeft = false;
   if (ice.coverage < game.level.coverage) return;
-  if (!ice.hasUnwashedPatch(game.level.largestPatchAllowed)) {
+  if (ice.hasUnwashedPatch(game.level.largestPatchAllowed)) game.patchLeft = true;
+  if (!game.patchLeft) {
     game.phase = 'exit';
     gate.open = true;
     zamboni.gateOpen = true;
     hud.toast('Goal reached — the gate is open, drive out to finish');
   } else if (!game.patchNoticeShown) {
     game.patchNoticeShown = true;
-    hud.toast('Almost there — a patch is still unwashed');
+    hud.toast(game.level.minimap ? 'Almost there — the ring on the minimap marks a missed patch' : 'Almost there — a patch is still unwashed');
   }
 }
 
@@ -397,6 +400,12 @@ function simStep(dt) {
   checkWater();
 }
 
+function goalLabel() {
+  if (game.phase === 'exit') return 'Reached — exit by the gate';
+  if (game.patchLeft && game.phase === 'running') return 'Missed patch left';
+  return `${percent(game.level.coverage)} · ${game.level.name}`;
+}
+
 function snapshot() {
   return {
     phase: game.phase,
@@ -410,7 +419,8 @@ function snapshot() {
     waterLow: waterLeft() < GOAL.lowWaterWarning,
     minimap: game.level.minimap,
     crashed: game.crashed,
-    goalLabel: game.phase === 'exit' ? 'Reached — exit by the gate' : `${percent(game.level.coverage)} · ${game.level.name}`,
+    patchLeft: game.patchLeft && game.phase === 'running',
+    goalLabel: goalLabel(),
     efficiency: ice.efficiency,
     time: game.time,
     distance: zamboni.distance,

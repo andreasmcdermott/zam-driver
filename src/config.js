@@ -46,9 +46,9 @@ export const GOAL = {
 };
 
 export const LEVELS = [
-  { id: 'rec', name: 'Rec league', coverage: 0.98, largestPatchAllowed: 0.5, tankRinkAreas: 2, minimap: true, bestKey: 'zamboni.best.v1.rec' },
-  { id: 'pro', name: 'Pro', coverage: 0.99, largestPatchAllowed: 0.4, tankRinkAreas: 1.5, minimap: false, bestKey: 'zamboni.best.v1' },
-  { id: 'playoff', name: 'Playoff ice', coverage: 0.995, largestPatchAllowed: 0.3, tankRinkAreas: 1.25, minimap: false, bestKey: 'zamboni.best.v1.playoff' },
+  { id: 'rec', name: 'Rec league', coverage: 0.98, largestPatchAllowed: 1, tankRinkAreas: 2, minimap: true, bestKey: 'zamboni.best.v1.rec' },
+  { id: 'pro', name: 'Pro', coverage: 0.99, largestPatchAllowed: 0.7, tankRinkAreas: 1.5, minimap: false, bestKey: 'zamboni.best.v1' },
+  { id: 'playoff', name: 'Playoff ice', coverage: 0.995, largestPatchAllowed: 0.5, tankRinkAreas: 1.25, minimap: false, bestKey: 'zamboni.best.v1.playoff' },
 ];
 
 export const SIM = {

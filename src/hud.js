@@ -94,11 +94,11 @@ export class Hud {
     }
     if (state.minimap && (force || now - this.lastMap > 1 / HUD.minimapHz)) {
       this.lastMap = now;
-      this.#drawMinimap(zamboni, force);
+      this.#drawMinimap(zamboni, force, state.patchLeft ? this.ice.patchAt : null, now);
     }
   }
 
-  #drawMinimap(zamboni, force) {
+  #drawMinimap(zamboni, force, patch, now) {
     const ice = this.ice;
     if (force || ice.cleanCount !== this.lastMapClean) {
       this.lastMapClean = ice.cleanCount;
@@ -136,6 +136,14 @@ export class Hud {
       ctx.beginPath();
       ctx.moveTo((x + RINK.halfLength) * s, 0);
       ctx.lineTo((x + RINK.halfLength) * s, H);
+      ctx.stroke();
+    }
+
+    if (patch) {
+      ctx.strokeStyle = '#ffb347';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(patch.u * W, patch.v * H, 7 + 2 * Math.sin(now * 5), 0, Math.PI * 2);
       ctx.stroke();
     }
 

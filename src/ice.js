@@ -88,6 +88,7 @@ export class IceSurface {
         run[k] = side;
         if (side >= size) {
           found = true;
+          this.patchAt = { u: (i + 1 - size / 2) / cols, v: (j + 1 - size / 2) / this.rows };
           break;
         }
       }
