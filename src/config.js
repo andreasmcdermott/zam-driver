@@ -86,6 +86,7 @@ export const GATE = {
   corridorBackX: -40.4,
   corridorFrontX: -27,
   closeWhenPastX: -27.8,
+  finishWhenPastX: -33,
   swingRate: 1.3,
   openAngle: Math.PI / 2,
   doors: [

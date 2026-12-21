@@ -187,9 +187,16 @@ function checkFinish() {
     if (ice.coverage >= 1) finish();
     return;
   }
+  if (game.phase === 'exit') {
+    if (zamboni.x < GATE.finishWhenPastX) finish();
+    return;
+  }
   if (ice.coverage < game.level.coverage) return;
   if (!ice.hasUnwashedPatch(game.level.largestPatchAllowed)) {
-    finish();
+    game.phase = 'exit';
+    gate.open = true;
+    zamboni.gateOpen = true;
+    hud.toast('Goal reached — the gate is open, drive out to finish');
   } else if (!game.patchNoticeShown) {
     game.patchNoticeShown = true;
     hud.toast('Almost there — a patch is still unwashed');
@@ -273,7 +280,7 @@ function simStep(dt) {
   game.impact = Math.max(game.impact, zamboni.lastImpact);
   handleWallContact();
 
-  if (gate.open && zamboni.x > GATE.closeWhenPastX) {
+  if (gate.open && game.phase !== 'exit' && zamboni.x > GATE.closeWhenPastX) {
     gate.open = false;
     zamboni.gateOpen = false;
     if (game.phase === 'ready') game.phase = 'running';
@@ -289,7 +296,7 @@ function simStep(dt) {
   }
 
   game.simTime += dt;
-  if (game.phase === 'running' || game.phase === 'extra') game.time += dt;
+  if (game.phase === 'running' || game.phase === 'exit' || game.phase === 'extra') game.time += dt;
   checkFinish();
 }
 
@@ -301,7 +308,7 @@ function snapshot() {
     coverage: ice.coverage,
     level: game.level.id,
     crashed: game.crashed,
-    goalLabel: `${percent(game.level.coverage)} · ${game.level.name}`,
+    goalLabel: game.phase === 'exit' ? 'Reached — exit by the gate' : `${percent(game.level.coverage)} · ${game.level.name}`,
     efficiency: ice.efficiency,
     time: game.time,
     distance: zamboni.distance,
