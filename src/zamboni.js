@@ -88,6 +88,7 @@ export class Zamboni {
     this.gauges = [];
     this.wallHit = null;
     this.readings = { speed: 0, water: 1, snow: 0 };
+    this.slip = 0;
     this.conditionerDown = false;
     this.gateOpen = false;
     this.brushAngle = 0;
@@ -265,7 +266,7 @@ export class Zamboni {
     const fwd = keys.forward && !keys.back;
     const back = keys.back && !keys.forward;
     if (keys.brake) {
-      s = approach(s, 0, V.brakeDeceleration * dt);
+      s = approach(s, 0, V.handbrakeDeceleration * dt);
     } else if (fwd) {
       if (s < 0) s = approach(s, 0, V.reverseInputBrakeDeceleration * dt);
       else s += V.acceleration * (1 - 0.6 * (s / V.maxForwardSpeed) ** 2) * dt;
@@ -281,8 +282,10 @@ export class Zamboni {
     const maxSteer = V.maxSteerAngle * (1 - (V.steerSpeedReduction * Math.abs(s)) / V.maxForwardSpeed);
     this.steer = approach(this.steer, steerInput * maxSteer, (steerInput ? V.steerRate : V.steerReturnRate) * dt);
 
-    l *= Math.exp(-V.lateralGrip * dt);
-    this.yawRate = (s * Math.tan(this.steer)) / this.wheelbase;
+    const grip = keys.brake ? V.handbrakeGripAccel : V.gripAccel;
+    l = approach(l, 0, Math.min(V.lateralGrip * Math.abs(l), grip) * dt);
+    this.slip = Math.abs(l);
+    this.yawRate = ((s * Math.tan(this.steer)) / this.wheelbase) * (keys.brake ? V.handbrakeYawBoost : 1);
     this.heading += this.yawRate * dt;
 
     this.vx = s * fx + l * rx;
