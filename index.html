@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <title>Zamboni — Fresh Sheet</title>
   </head>
   <body>
@@ -13,10 +15,10 @@
         <div class="label">Coverage</div>
         <div class="coverage"><span id="hud-coverage">0.0</span><small>%</small></div>
         <div class="bar"><div id="hud-coverage-bar"></div></div>
-        <div class="row"><span>Goal</span><span id="hud-goal"></span></div>
-        <div class="row"><span>Time</span><span id="hud-time">0:00.0</span></div>
-        <div class="row"><span>Efficiency</span><span id="hud-efficiency">100%</span></div>
-        <div class="row"><span>Water</span><span id="hud-water">100%</span></div>
+        <div class="row"><span><svg aria-hidden="true"><use href="#i-goal"/></svg>Goal</span><span id="hud-goal"></span></div>
+        <div class="row"><span><svg aria-hidden="true"><use href="#i-clock"/></svg>Time</span><span id="hud-time">0:00.0</span></div>
+        <div class="row"><span><svg aria-hidden="true"><use href="#i-meter"/></svg>Efficiency</span><span id="hud-efficiency">100%</span></div>
+        <div class="row"><span><svg aria-hidden="true"><use href="#i-drop"/></svg>Water</span><span id="hud-water">100%</span></div>
       </div>
 
       <div id="hud-minimap-panel" class="panel minimap-panel">
@@ -30,113 +32,146 @@
       </div>
 
       <div id="hud-look-hint" class="look-hint hidden">Click to look around with the mouse</div>
-      <div id="hud-toast" class="toast"></div>
+      <div id="hud-toast" class="toast" role="status"></div>
     </div>
 
-    <div id="menu" class="overlay menu">
-      <section data-view="main" class="main-menu">
+    <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3v.1"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <path d="m9.5 4 .7-2h3.6l.7 2 2 .9 2-.9L21 6.5l-.9 2 .9 2 2 .7v3.1l-2 .7-.9 2 .9 2-2.5 2.3-2-.9-2 .8-.7 1.8h-3.6l-.7-1.8-2-.8-2 .9L3 19l.9-2-.9-2-2-.7v-3.1l2-.7.9-2-.9-2L5.5 4l2 .9z" transform="translate(1 .6) scale(.91)"/>
+        <circle cx="12" cy="12" r="3.4"/>
+      </symbol>
+      <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+      <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2S5 10 5 14a7 7 0 0 0 14 0c0-4-7-12-7-12zm-3 12q0 2 2 3"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 .3 5"/></symbol>
+      <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 12H3l7-7m-7 7 7 7"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-meter" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14" r="1"/></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M6 3h12v5c0 10-12 10-12 0zm0 2H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-4 1h8"/></symbol>
+    </svg>
+
+    <div id="menu" class="overlay menu" data-view="main" inert>
+      <section data-view="main" class="main-menu" aria-labelledby="game-title">
         <header class="brand">
-          <div class="eyebrow">Northstar Arena · Ice crew</div>
-          <h1>Fresh Sheet</h1>
+          <div class="eyebrow"><img src="/northstar.svg" alt="" />Northstar Arena <span>Ice crew</span></div>
+          <h1 id="game-title" class="wordmark">Fresh <span>Sheet</span></h1>
         </header>
-        <div class="main-columns">
-          <nav class="menu-list">
-            <button type="button" class="primary" data-action="start">New game</button>
-            <button type="button" data-action="help">How to play</button>
-            <button type="button" data-action="settings">Settings</button>
-          </nav>
-          <div class="difficulty">
-            <div class="label">Difficulty</div>
-            <div id="level-select" class="levels"></div>
-            <p id="title-best" class="best"></p>
+        <div class="difficulty">
+          <div class="label" id="difficulty-label">Difficulty</div>
+          <div id="level-select" class="levels" role="group" aria-labelledby="difficulty-label"></div>
+          <div class="level-info" aria-live="polite">
+            <span><svg aria-hidden="true"><use href="#i-goal"/></svg><span id="level-goal"></span></span>
+            <span><svg aria-hidden="true"><use href="#i-drop"/></svg><span id="level-efficiency"></span></span>
+            <span><svg aria-hidden="true"><use href="#i-map"/></svg><span id="level-map"></span></span>
           </div>
         </div>
+        <nav class="main-actions">
+          <button type="button" class="primary" data-action="start">
+            <svg aria-hidden="true"><use href="#i-play"/></svg>New game <kbd>Enter ↵</kbd>
+          </button>
+          <button type="button" data-action="help"><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
+          <button type="button" data-action="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+        </nav>
+        <div class="record empty"><svg aria-hidden="true"><use href="#i-cup"/></svg><span id="title-best"></span></div>
       </section>
 
-      <section data-view="pause" class="card" hidden>
-        <div class="eyebrow">Paused</div>
-        <h2 id="pause-level"></h2>
-        <nav class="menu-list centered">
-          <button type="button" class="primary" data-action="resume">Resume</button>
-          <button type="button" data-action="restart">Restart run</button>
-          <button type="button" data-action="help">How to play</button>
-          <button type="button" data-action="settings">Settings</button>
-          <button type="button" data-action="quit">Quit to menu</button>
+      <section data-view="pause" class="card" aria-labelledby="pause-title" hidden>
+        <div class="eyebrow"><img src="/northstar.svg" alt="" /><span id="pause-level"></span></div>
+        <h2 id="pause-title">Paused</h2>
+        <dl class="metrics">
+          <div><dt>Coverage</dt><dd id="pause-coverage"></dd></div>
+          <div><dt>Time</dt><dd id="pause-time"></dd></div>
+          <div><dt>Water</dt><dd id="pause-water"></dd></div>
+        </dl>
+        <nav class="menu-list">
+          <button type="button" class="primary" data-action="resume"><svg aria-hidden="true"><use href="#i-play"/></svg>Resume <kbd>Esc</kbd></button>
+          <button type="button" data-action="restart"><svg aria-hidden="true"><use href="#i-restart"/></svg>Restart run</button>
+          <button type="button" data-action="help"><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
+          <button type="button" data-action="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+          <button type="button" data-action="quit"><svg aria-hidden="true"><use href="#i-exit"/></svg>Quit to menu</button>
         </nav>
       </section>
 
-      <section data-view="help" class="card wide" hidden>
-        <h2>How to play</h2>
+      <section data-view="help" class="card wide" aria-labelledby="help-title" hidden>
+        <h2 id="help-title">How to play</h2>
         <div class="help-columns">
           <div>
-            <div class="label">Controls</div>
+            <h3 class="label">Controls</h3>
             <ul class="controls">
-              <li><kbd>W</kbd><kbd>S</kbd> drive / reverse</li>
-              <li><kbd>A</kbd><kbd>D</kbd> steer</li>
-              <li><kbd>Space</kbd> brake</li>
-              <li><kbd>E</kbd> raise / lower the conditioner</li>
-              <li><kbd>Q</kbd> board brush out / in</li>
-              <li><kbd>Mouse</kbd> look around</li>
-              <li><kbd>Hold mouse button</kbd> stand up and lean</li>
-              <li><kbd>V</kbd> look ahead</li>
-              <li><kbd>Esc</kbd><kbd>P</kbd> pause</li>
-              <li><kbd>R</kbd> restart &nbsp; <kbd>H</kbd> hide HUD &nbsp; <kbd>M</kbd> mute</li>
+              <li>Drive / reverse <span><kbd>W</kbd> <kbd>S</kbd></span></li>
+              <li>Steer <span><kbd>A</kbd> <kbd>D</kbd></span></li>
+              <li>Brake <kbd>Space</kbd></li>
+              <li>Raise / lower conditioner <kbd>E</kbd></li>
+              <li>Extend / retract brush <kbd>Q</kbd></li>
+              <li>Look around <kbd>Mouse</kbd></li>
+              <li>Stand and lean <kbd>Hold mouse</kbd></li>
+              <li>Look ahead <kbd>V</kbd></li>
+              <li>Pause <span><kbd>Esc</kbd> <kbd>P</kbd></span></li>
+              <li>Restart <kbd>R</kbd></li>
+              <li>Show / hide HUD <kbd>H</kbd></li>
+              <li>Mute / unmute <kbd>M</kbd></li>
             </ul>
           </div>
           <div>
-            <div class="label">The job</div>
+            <h3 class="label">On the ice</h3>
             <ol class="rules">
-              <li>Drive out of the tunnel. The gate closes behind you and the clock starts.</li>
-              <li>Lower the conditioner and cover the ice until you reach the coverage goal with no large patch left.</li>
-              <li>The board brush cleans the strip right against the boards.</li>
-              <li>The tank is limited. Going over ice you already did wastes water, and an empty tank ends the run.</li>
-              <li>Brushing the boards leaves marks. Hitting them hard and straight ends the run.</li>
-              <li>When the goal is reached the gate opens. Drive out to finish.</li>
+              <li>Drive out of the tunnel. The clock starts when the gate closes behind you.</li>
+              <li>Lower the conditioner and drive forward. Reach your coverage goal without leaving large patches of rough ice.</li>
+              <li>Extend the brush to clean along the boards on your left.</li>
+              <li>Save water by keeping overlap to a minimum. An empty tank ends the run.</li>
+              <li>Scraping the boards leaves marks. A hard, head-on collision ends the run.</li>
+              <li>When the gate opens, drive back into the tunnel to finish.</li>
             </ol>
           </div>
         </div>
-        <button type="button" class="secondary" data-action="back">Back</button>
+        <button type="button" class="back" data-action="back"><svg aria-hidden="true"><use href="#i-back"/></svg>Back <kbd>Esc</kbd></button>
       </section>
 
-      <section data-view="settings" class="card" hidden>
-        <h2>Settings</h2>
+      <section data-view="settings" class="card" aria-labelledby="settings-title" hidden>
+        <h2 id="settings-title">Settings</h2>
         <div class="settings-grid">
           <label for="setting-fullscreen">Full screen</label>
           <input id="setting-fullscreen" type="checkbox" class="switch" />
           <label for="setting-sound">Sound</label>
           <input id="setting-sound" type="checkbox" class="switch" />
           <label for="setting-volume">Volume</label>
+          <output for="setting-volume" id="volume-value"></output>
           <input id="setting-volume" type="range" min="0" max="100" step="1" />
           <label for="setting-sensitivity">Mouse sensitivity</label>
+          <output for="setting-sensitivity" id="sensitivity-value"></output>
           <input id="setting-sensitivity" type="range" min="30" max="250" step="5" />
         </div>
-        <button type="button" class="secondary" data-action="back">Back</button>
+        <button type="button" class="back" data-action="back"><svg aria-hidden="true"><use href="#i-back"/></svg>Back <kbd>Esc</kbd></button>
       </section>
     </div>
 
     <div id="results" class="overlay hidden">
-      <div class="card">
-        <h1 id="results-title">Fresh sheet!</h1>
+      <section class="card" aria-labelledby="results-title">
+        <div class="eyebrow"><img src="/northstar.svg" alt="" /><span id="results-level"></span></div>
+        <h2 id="results-title">Fresh sheet!</h2>
         <div id="results-stars" class="stars"></div>
         <div id="results-grade" class="grade"></div>
-        <div class="results-grid">
-          <span>Time</span><span id="results-time"></span>
-          <span>Efficiency</span><span id="results-efficiency"></span>
-          <span>Distance</span><span id="results-distance"></span>
-        </div>
+        <dl class="metrics">
+          <div><dt>Time</dt><dd id="results-time"></dd></div>
+          <div><dt>Efficiency</dt><dd id="results-efficiency"></dd></div>
+          <div><dt>Distance</dt><dd id="results-distance"></dd></div>
+        </dl>
         <p id="results-best" class="best"></p>
         <div class="results-actions">
-          <button id="results-continue" type="button">Keep going <kbd>K</kbd></button>
-          <button id="results-restart" type="button" class="secondary">Again <kbd>R</kbd></button>
-          <button id="results-levels" type="button" class="secondary">Menu</button>
+          <button id="results-continue" type="button" class="primary"><svg aria-hidden="true"><use href="#i-play"/></svg>Keep going <kbd>K</kbd></button>
+          <button id="results-restart" type="button"><svg aria-hidden="true"><use href="#i-restart"/></svg>Again <kbd>R</kbd></button>
+          <button id="results-levels" type="button"><svg aria-hidden="true"><use href="#i-exit"/></svg>Menu</button>
         </div>
-      </div>
+      </section>
     </div>
 
-    <div id="loading" style="position: fixed; inset: 0; background: #0a121c">
-      <div class="loading-box">
-        <div class="eyebrow">Northstar Arena · Ice crew</div>
-        <div class="loading-title">Fresh Sheet</div>
+    <div id="loading" style="position: fixed; inset: 0; background-color: #061326">
+      <div class="loading-box" role="status">
+        <div class="eyebrow"><img src="/northstar.svg" alt="" />Northstar Arena</div>
+        <div class="wordmark">Fresh <span>Sheet</span></div>
         <div class="bar"><div id="loading-bar"></div></div>
         <div id="loading-text" class="loading-text">Warming up the engine…</div>
       </div>

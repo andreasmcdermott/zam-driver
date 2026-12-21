@@ -175,12 +175,13 @@ export const MODELS = {
 };
 
 export const MENU_CAMERA = {
-  radiusX: 21,
-  radiusZ: 8,
-  height: 5.5,
+  x: -11.7,
+  distance: 7.4,
+  height: 2.17,
   lookHeight: 1,
-  orbitRate: 0.035,
-  fov: 55,
+  angle: 0.64,
+  orbitRate: 0.14,
+  fov: 36,
 };
 
 export const HUD = {

@@ -29,7 +29,9 @@ container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(RENDER.background);
-scene.fog = new THREE.Fog(RENDER.background, RENDER.fogNear, RENDER.fogFar);
+const arenaFog = new THREE.Fog(RENDER.background, RENDER.fogNear, RENDER.fogFar);
+const menuFog = new THREE.Fog(0x09233c, 8, 47);
+scene.fog = arenaFog;
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 let envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
@@ -58,6 +60,15 @@ const settings = loadSettings();
 const ui = {
   loading: document.getElementById('loading'),
   loadingBar: document.getElementById('loading-bar'),
+  pauseCoverage: document.getElementById('pause-coverage'),
+  pauseTime: document.getElementById('pause-time'),
+  pauseWater: document.getElementById('pause-water'),
+  levelGoal: document.getElementById('level-goal'),
+  levelEfficiency: document.getElementById('level-efficiency'),
+  levelMap: document.getElementById('level-map'),
+  volumeValue: document.getElementById('volume-value'),
+  sensitivityValue: document.getElementById('sensitivity-value'),
+  resultsLevel: document.getElementById('results-level'),
   pauseLevel: document.getElementById('pause-level'),
   fullscreen: document.getElementById('setting-fullscreen'),
   sound: document.getElementById('setting-sound'),
@@ -103,31 +114,37 @@ const percent = (fraction) => `${+(fraction * 100).toFixed(1)}%`;
 const waterLeft = () => Math.max(0, 1 - ice.paintedCount / (ice.totalCells * game.level.tankRinkAreas));
 const isPlaying = () => ['ready', 'running', 'exit', 'extra'].includes(game.phase);
 
-function renderLevels() {
-  ui.levels.replaceChildren(
-    ...LEVELS.map((level) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = level === game.level ? 'level selected' : 'level';
-      const details = [
-        `${percent(level.coverage)} coverage`,
-        `Water for ${Math.ceil((level.coverage / level.tankRinkAreas) * 100)}% efficiency`,
-        level.minimap ? 'Minimap' : 'No minimap',
-      ];
-      const name = document.createElement('strong');
-      name.textContent = level.name;
-      button.append(name, ...details.map((text) => Object.assign(document.createElement('span'), { textContent: text })));
-      button.addEventListener('click', () => {
-        game.level = level;
-        saveLevel(level);
-        renderLevels();
-      });
-      return button;
-    }),
-  );
-  ui.titleBest.textContent = describeBest(loadBest(game.level)) || 'No finished run on this difficulty yet';
+function selectLevel(level) {
+  game.level = level;
+  for (const button of ui.levels.children) {
+    button.setAttribute('aria-pressed', button.dataset.level === level.id);
+  }
+  const efficiency = Math.ceil((level.coverage / level.tankRinkAreas) * 100);
+  ui.levelGoal.textContent = `${percent(level.coverage)} coverage`;
+  ui.levelEfficiency.textContent = `${efficiency}% min. efficiency`;
+  ui.levelMap.textContent = level.minimap ? 'Minimap on' : 'No minimap';
+  const best = loadBest(level);
+  ui.titleBest.parentElement.classList.toggle('empty', !best);
+  ui.titleBest.textContent = describeBest(best);
 }
-renderLevels();
+
+for (const [index, level] of LEVELS.entries()) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'level';
+  button.dataset.level = level.id;
+  const bars = document.createElement('span');
+  bars.className = 'bars';
+  for (let i = 0; i <= index; i++) bars.append(document.createElement('i'));
+  button.append(bars, level.name);
+  button.addEventListener('click', (e) => {
+    selectLevel(level);
+    saveLevel(level);
+    if (e.detail) button.blur();
+  });
+  ui.levels.append(button);
+}
+selectLevel(game.level);
 
 function applySettings() {
   audio.setMuted(!settings.sound);
@@ -137,6 +154,12 @@ function applySettings() {
   ui.volume.value = Math.round(settings.volume * 100);
   ui.volume.disabled = !settings.sound;
   ui.sensitivity.value = Math.round(settings.sensitivity * 100);
+  for (const slider of [ui.volume, ui.sensitivity]) {
+    const ratio = (slider.valueAsNumber - slider.min) / (slider.max - slider.min);
+    slider.style.setProperty('--fill', `${ratio * 100}%`);
+  }
+  ui.volumeValue.value = `${ui.volume.value}%`;
+  ui.sensitivityValue.value = `${ui.sensitivity.value}%`;
   ui.fullscreen.checked = !!document.fullscreenElement;
   ui.fullscreen.disabled = !document.fullscreenEnabled;
 }
@@ -182,7 +205,10 @@ function startGame() {
 function pause() {
   if (!isPlaying() || game.paused) return;
   game.paused = true;
-  ui.pauseLevel.textContent = `${game.level.name} · ${percent(ice.coverage)} done`;
+  ui.pauseLevel.textContent = game.level.name;
+  ui.pauseCoverage.textContent = percent(ice.coverage);
+  ui.pauseTime.textContent = formatTime(game.time);
+  ui.pauseWater.textContent = `${Math.ceil(waterLeft() * 100)}%`;
   audio.setPaused(true);
   menu.show('pause');
   releasePointer();
@@ -193,7 +219,7 @@ function showMainMenu() {
   game.phase = 'title';
   game.paused = false;
   audio.setPaused(false);
-  renderLevels();
+  selectLevel(game.level);
   menu.show('main');
   releasePointer();
 }
@@ -246,12 +272,22 @@ function keepGoing() {
   enterPlay();
 }
 
+function showResults() {
+  ui.resultsLevel.textContent = game.level.name;
+  ui.results.classList.toggle('failed', game.crashed);
+  ui.resultsStars.hidden = game.crashed;
+  ui.resultsRestart.classList.toggle('primary', ui.resultsContinue.hidden);
+  ui.results.scrollTop = 0;
+  ui.results.classList.remove('hidden');
+  releasePointer();
+}
+
 function finish() {
   const perfect = game.phase === 'extra';
   game.phase = 'finished';
   game.perfect = perfect;
   const result = rateRun({ time: game.time, efficiency: ice.efficiency, distance: zamboni.distance });
-  ui.resultsTitle.textContent = perfect ? 'Perfect sheet — 100%' : `Fresh sheet! ${game.level.name}`;
+  ui.resultsTitle.textContent = perfect ? 'Perfect sheet — 100%' : 'Fresh sheet!';
   ui.resultsContinue.hidden = perfect;
   const { best, isNew } = perfect
     ? { best: loadBest(game.level), isNew: false }
@@ -263,8 +299,7 @@ function finish() {
   ui.resultsEfficiency.textContent = `${Math.round(result.efficiency * 100)}%`;
   ui.resultsDistance.textContent = `${result.distance.toFixed(0)} m`;
   ui.resultsBest.textContent = isNew ? 'New personal best!' : describeBest(best);
-  ui.results.classList.remove('hidden');
-  releasePointer();
+  showResults();
 }
 
 function checkWater() {
@@ -368,8 +403,7 @@ function failRun(title, note) {
   ui.resultsEfficiency.textContent = `${Math.round(ice.efficiency * 100)}%`;
   ui.resultsDistance.textContent = `${zamboni.distance.toFixed(0)} m`;
   ui.resultsBest.textContent = `Coverage reached: ${percent(ice.coverage)}`;
-  ui.results.classList.remove('hidden');
-  releasePointer();
+  showResults();
 }
 
 const IDLE_KEYS = { forward: false, back: false, left: false, right: false, brake: true };
@@ -440,6 +474,19 @@ function snapshot() {
   };
 }
 
+// Stage the vehicle for the title only. The simulation starts in the tunnel.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const portraitMenu = window.matchMedia('(max-aspect-ratio: 1/1)');
+
+function stageMenu() {
+  const { x, distance, height, lookHeight, angle, orbitRate } = MENU_CAMERA;
+  const motion = reducedMotion.matches ? 0 : Math.sin(performance.now() * 0.001 * orbitRate);
+  const yaw = angle + motion * 0.13;
+  zamboni.root.position.set(x, 0, 0);
+  menuCamera.position.set(x + distance * Math.cos(yaw), height, -distance * Math.sin(yaw));
+  menuCamera.lookAt(x, lookHeight, 0);
+}
+
 function renderFrame(frameDt, alpha, force = false) {
   zamboni.conditionerDown = game.conditionerDown;
   zamboni.readings.water = waterLeft();
@@ -451,6 +498,9 @@ function renderFrame(frameDt, alpha, force = false) {
     ? 'Mouse capture is blocked in this window — drag to look around'
     : 'Click to capture the mouse and look around';
   ui.lookHint.classList.toggle('hidden', input.locked || !isPlaying() || game.paused);
+  const title = game.phase === 'title';
+  if (title) stageMenu();
+  scene.fog = title ? menuFog : arenaFog;
   lighting.followTarget(zamboni.root.position);
   ice.update(game.simTime, force);
   hud.update(snapshot(), zamboni, game.simTime, force);
@@ -460,14 +510,8 @@ function renderFrame(frameDt, alpha, force = false) {
     game.impact = 0;
   }
   scene.updateMatrixWorld();
-  let camera = rig.camera;
-  if (game.phase === 'title') {
-    const angle = performance.now() * 0.001 * MENU_CAMERA.orbitRate;
-    menuCamera.position.set(Math.cos(angle) * MENU_CAMERA.radiusX, MENU_CAMERA.height, Math.sin(angle) * MENU_CAMERA.radiusZ);
-    menuCamera.lookAt(0, MENU_CAMERA.lookHeight, 0);
-    camera = menuCamera;
-  }
-  ice.renderMirror(renderer, scene, camera);
+  const camera = title ? menuCamera : rig.camera;
+  ice.renderMirror(renderer, scene, camera, title);
   renderer.render(scene, camera);
 }
 
@@ -489,8 +533,15 @@ function frame() {
 function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   rig.setAspect(window.innerWidth / window.innerHeight);
-  menuCamera.aspect = window.innerWidth / window.innerHeight;
-  menuCamera.updateProjectionMatrix();
+  // Frame the machine alongside the controls, or above them on tall screens.
+  const { innerWidth: w, innerHeight: h } = window;
+  const portrait = portraitMenu.matches;
+  const aspect = w / h;
+  const compact = !portrait && w <= 760;
+  const framing = portrait ? Math.min(aspect * 0.82, 0.52) : Math.min(aspect * (compact ? 0.385 : 0.51), 1.05);
+  const offset = compact ? 0.27 : 0.22;
+  menuCamera.zoom = framing / 0.91;
+  menuCamera.setViewOffset(w, h, portrait ? 0 : -offset * w, (portrait ? 0.29 : 0.005) * h, w, h);
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   ice.resizeMirror(size.x, size.y);
 }
@@ -547,6 +598,7 @@ async function loadModels() {
 function revealGame() {
   game.loaded = true;
   ui.loadingBar.style.width = '100%';
+  menu.root.inert = false;
   ui.loading.classList.add('done');
   setTimeout(() => ui.loading.remove(), 700);
 }

@@ -196,7 +196,8 @@ export class IceSurface {
     this.maskTexture.needsUpdate = true;
   }
 
-  renderMirror(renderer, scene, camera) {
+  renderMirror(renderer, scene, camera, preview = false) {
+    this.mirrorUniforms.preview.value = preview ? 0.44 : 0;
     this.mirror.onBeforeRender(renderer, scene, camera);
     this.mirrorUniforms.matrix.value
       .copy(this.mirror.material.uniforms.textureMatrix.value)
@@ -216,6 +217,7 @@ export class IceSurface {
     this.mirrorUniforms = {
       map: { value: this.mirror.getRenderTarget().texture },
       matrix: { value: new THREE.Matrix4() },
+      preview: { value: 0 },
     };
 
     const geometry = new THREE.ShapeGeometry(roundedRectShape(HX, HZ, RINK.cornerRadius), 32);
@@ -239,6 +241,7 @@ export class IceSurface {
       shader.uniforms.iceDarken = { value: new THREE.Vector2(ICE.freshDarken, ICE.wetDarken) };
       shader.uniforms.iceMirrorAmount = { value: new THREE.Vector3(ICE.mirrorFresh, ICE.mirrorWet, ICE.mirrorFacingFraction) };
       shader.uniforms.iceMirror = this.mirrorUniforms.map;
+      shader.uniforms.previewReflection = this.mirrorUniforms.preview;
       shader.uniforms.iceMirrorMatrix = this.mirrorUniforms.matrix;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nuniform mat4 iceMirrorMatrix;\nvarying vec4 vIceMirror;')
@@ -255,6 +258,7 @@ uniform sampler2D iceMaskMap;
 uniform vec3 iceRough;
 uniform vec2 iceDarken;
 uniform vec3 iceMirrorAmount;
+uniform float previewReflection;
 uniform sampler2D iceMirror;
 varying vec4 vIceMirror;`,
         )
@@ -276,7 +280,7 @@ diffuseColor *= mix( iceUsed, iceClean, iceMask.r );`,
           `float iceFacing = saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
 float iceFresnel = iceMirrorAmount.z + ( 1.0 - iceMirrorAmount.z ) * pow( 1.0 - iceFacing, 3.0 );
 float iceReflectivity = mix( iceMirrorAmount.x, iceMirrorAmount.y, iceMask.g );
-float iceMirrorMix = mix( 0.115, iceReflectivity, iceMask.r ) * iceFresnel;
+float iceMirrorMix = mix( 0.115, iceReflectivity, iceMask.r ) * iceFresnel + previewReflection;
 outgoingLight = mix( outgoingLight, texture2DProj( iceMirror, vIceMirror ).rgb, iceMirrorMix );
 #include <opaque_fragment>`,
         );

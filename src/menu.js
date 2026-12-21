@@ -13,6 +13,11 @@ export class Menu {
       else if (SUBVIEWS.has(action)) this.push(action);
       else handlers[action]?.();
     });
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.repeat || root.inert || e.target !== document.body) return;
+      if (this.view === 'main') handlers.start();
+      if (this.view === 'pause') handlers.resume();
+    });
     this.#render();
   }
 
@@ -36,8 +41,9 @@ export class Menu {
 
   back() {
     if (this.stack.length < 2) return false;
-    this.stack.pop();
+    const previous = this.stack.pop();
     this.#render();
+    this.root.querySelector(`[data-view="${this.view}"] [data-action="${previous}"]`)?.focus();
     return true;
   }
 
@@ -47,6 +53,7 @@ export class Menu {
   }
 
   #render() {
+    this.root.scrollTop = 0;
     this.root.classList.toggle('hidden', !this.open);
     this.root.dataset.view = this.view ?? '';
     for (const view of this.views) view.hidden = view.dataset.view !== this.view;

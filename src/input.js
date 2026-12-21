@@ -128,12 +128,16 @@ export class Input {
   }
 
   #onKey(e, down) {
-    if (e.target && e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
+    // Leave native keyboard activation and slider controls to the menus.
+    if (down && e.target?.tagName === 'INPUT' && e.code !== 'Escape') return;
+    if (down && e.target?.tagName === 'BUTTON' && e.code === 'Space') return;
     const drive = DRIVE_KEYS[e.code];
     if (drive) {
       this.keyboard[drive] = down;
-      e.preventDefault();
-      if (down) this.#gesture();
+      if (down) {
+        e.preventDefault();
+        this.#gesture();
+      }
       return;
     }
     const action = ACTION_KEYS[e.code];

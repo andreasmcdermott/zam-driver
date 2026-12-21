@@ -94,19 +94,19 @@ export class Hud {
     }
     if (state.minimap && (force || now - this.lastMap > 1 / HUD.minimapHz)) {
       this.lastMap = now;
-      this.#drawMinimap(zamboni, force, state.patchLeft ? this.ice.patchAt : null, now);
+      this.#drawMinimap(zamboni, force, state.patchLeft ? this.ice.patchAt : null, now, state.gateOpen);
     }
   }
 
-  #drawMinimap(zamboni, force, patch, now) {
+  #drawMinimap(zamboni, force, patch, now, gateOpen) {
     const ice = this.ice;
     if (force || ice.cleanCount !== this.lastMapClean) {
       this.lastMapClean = ice.cleanCount;
       const px = this.offPixels;
       const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
       const rgba = (r, g, b, a) => (littleEndian ? (a << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | a) >>> 0;
-      const used = rgba(150, 162, 176, 255);
-      const clean = rgba(150, 220, 255, 255);
+      const used = rgba(53, 81, 112, 255);
+      const clean = rgba(83, 225, 234, 255);
       for (let k = 0; k < px.length; k++) {
         px[k] = ice.inside[k] ? (ice.clean[k] ? clean : used) : 0;
       }
@@ -125,18 +125,34 @@ export class Hud {
     ctx.lineWidth = 1.5;
     canvasRoundedRect(ctx, 0.75, 0.75, W - 1.5, H - 1.5, RINK.cornerRadius * s);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(210,40,50,0.6)';
+    ctx.strokeStyle = 'rgba(255,134,142,0.88)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(W / 2, 0);
     ctx.lineTo(W / 2, H);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(40,90,200,0.6)';
+    ctx.strokeStyle = 'rgba(138,191,255,0.8)';
     for (const x of [-RINK.blueLineX, RINK.blueLineX]) {
       ctx.beginPath();
       ctx.moveTo((x + RINK.halfLength) * s, 0);
       ctx.lineTo((x + RINK.halfLength) * s, H);
       ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(230,247,255,0.38)';
+    const circle = (x, z) => {
+      ctx.beginPath();
+      ctx.arc(W / 2 + x * s, H / 2 + z * s, RINK.faceoffRadius * s, 0, Math.PI * 2);
+      ctx.stroke();
+    };
+    circle(0, 0);
+    for (const x of [-RINK.endFaceoffX, RINK.endFaceoffX]) {
+      circle(x, RINK.faceoffZ);
+      circle(x, -RINK.faceoffZ);
+    }
+    if (gateOpen) {
+      ctx.fillStyle = '#ffca79';
+      ctx.fillRect(0, H / 2 - 1.5 * s, 4, 3 * s);
     }
 
     if (patch) {
@@ -154,12 +170,13 @@ export class Hud {
     ctx.translate(zx, zz);
     ctx.rotate(-h);
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(20,30,40,0.8)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#061326';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, -2.2 * s);
-    ctx.lineTo(1.1 * s, 1.8 * s);
-    ctx.lineTo(-1.1 * s, 1.8 * s);
+    ctx.lineTo(1.5 * s, 1.8 * s);
+    ctx.lineTo(0, 1.15 * s);
+    ctx.lineTo(-1.5 * s, 1.8 * s);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
