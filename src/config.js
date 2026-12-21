@@ -110,6 +110,9 @@ export const VEHICLE = {
   brushSpringRate: 2.5,
   leverThrow: 0.38,
   leverRate: 4,
+  gaugeSweep: (256 * Math.PI) / 180,
+  gaugeSmoothing: 5,
+  waterTankRinkAreas: 1.25,
   defaultBrush: [-0.75, 0.05],
   brushExtendRate: 1.5,
   brushSpinRate: 14,
@@ -117,7 +120,7 @@ export const VEHICLE = {
   rollPerLateralAccel: 0.01,
   maxTilt: 0.05,
   tiltSmoothing: 4,
-  vibrationAmplitude: 0.004,
+  vibrationAmplitude: 0.0015,
 };
 
 export const CAMERA = {

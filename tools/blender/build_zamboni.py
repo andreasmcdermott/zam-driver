@@ -287,7 +287,8 @@ hub = column + normal * 0.355
 prism(body, "Vinyl", [(-0.76, 1.145), (-0.387, 1.145), (-0.387, 1.717), (-0.688, 1.371)], -0.766, 0.105, 0.023)
 rod(body, "Rubber", column - normal * 0.04, hub, 0.041, 16)
 rod(body, "Steel", column + normal * 0.237, hub, 0.047, 16)
-for x, r in ((-0.627, 0.084), (-0.43, 0.105), (-0.232, 0.084)):
+NEEDLES = []
+for (x, r), gauge in zip(((-0.627, 0.084), (-0.43, 0.105), (-0.232, 0.084)), ("Water", "Speed", "Snow")):
     c = Vector((x, -0.487, 1.602))
     rod(body, "Chrome", c - normal * 0.035, c + normal * 0.012, r, 28)
     rod(body, "Rubber", c + normal * 0.01, c + normal * 0.016, r * 0.86, 28)
@@ -296,7 +297,11 @@ for x, r in ((-0.627, 0.084), (-0.43, 0.105), (-0.232, 0.084)):
         d = (up * math.cos(a) + right * math.sin(a)) * r
         p = c + normal * 0.018
         rod(body, "Instrument" if i < 9 else "TailLight", p + d * 0.58, p + d * 0.76, 0.003, 5)
-    rod(body, "Gold", p, p + (up + right * x * 2) * r * 0.45, 0.004, 6)
+    label(body, "Instrument", {"Water": "WATER", "Speed": "KM/H", "Snow": "SNOW"}[gauge], c + normal * 0.0175 - up * r * 0.42, r * 0.62, r * 0.17, right, up)
+    needle = bmesh.new()
+    rod(needle, "Gold", (0, -r * 0.12, 0), (0, r * 0.72, 0), 0.004, 6)
+    cyl(needle, "Chrome", (0, 0, 0), r * 0.1, 0.008, "Z", 12)
+    NEEDLES.append((needle, f"Gauge_{gauge}", p + Vector((0, SHIFT_Y, 0))))
 for i, mat in enumerate(("Instrument", "Gold", "TailLight")):
     p = Vector((-0.051, -0.56, 1.52)) + up * 0.071 * i
     rod(body, "Rubber", p - normal * 0.04, p + normal * 0.02, 0.031)
@@ -306,15 +311,10 @@ panel("Navy", 0.122, 0.367, -0.986, -0.458, 1.394, 1.449)
 for i in range(3):
     x = 0.17 + 0.073 * i
     panel("Rubber", x - 0.024, x + 0.024, -0.936, -0.52, 1.444, 1.46)
-    if i < 2:
-        lever = bmesh.new()
-        rod(lever, "Chrome", (0, 0, 0), (0, 0, 0.22), 0.012)
-        cyl(lever, ("TailLight", "Gold")[i], (0, 0, 0.22), 0.032, 0.079, "Z", 12, 0.012)
-        LEVERS.append((lever, ("Lever_Conditioner", "Lever_Brush")[i], (x, -0.726 + SHIFT_Y, 1.45)))
-        continue
-    p = (x, -0.775 + 0.065 * i, 1.665)
-    rod(body, "Chrome", (x, -0.726, 1.45), p, 0.012)
-    cyl(body, "Rubber", p, 0.032, 0.079, "Z", 12, 0.012)
+    lever = bmesh.new()
+    rod(lever, "Chrome", (0, 0, 0), (0, 0, 0.22), 0.012)
+    cyl(lever, ("TailLight", "Gold", "Rubber")[i], (0, 0, 0.22), 0.032, 0.079, "Z", 12, 0.012)
+    LEVERS.append((lever, ("Lever_Conditioner", "Lever_Brush", "Lever_Aux")[i], (x, -0.726 + SHIFT_Y, 1.45)))
 
 # Rear lamps, lift cylinders, feed hoses, conditioner housing and dragging towel.
 panel("Blue", -0.873, 0.873, -1.7, -1.566, 0.5, 0.947, 0.045)
@@ -386,6 +386,11 @@ for lever, name, pivot in LEVERS:
     lever_obj = finish(lever, name, MATS)
     lever_obj.location = pivot
     lever_obj.parent = body_obj
+for needle, name, center in NEEDLES:
+    needle_obj = finish(needle, name, MATS)
+    needle_obj.location = center
+    needle_obj.rotation_euler = (TILT, 0, 0)
+    needle_obj.parent = body_obj
 
 
 def wheel(name, side, y):

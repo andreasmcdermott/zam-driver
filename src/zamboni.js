@@ -85,6 +85,8 @@ export class Zamboni {
     this.conditionerLocal = new THREE.Vector3(...VEHICLE.defaultConditioner);
     this.brushParts = [];
     this.levers = [];
+    this.gauges = [];
+    this.readings = { speed: 0, water: 1, snow: 0 };
     this.conditionerDown = false;
     this.gateOpen = false;
     this.brushAngle = 0;
@@ -181,6 +183,10 @@ export class Zamboni {
       { node: findNode(model, 'Lever_Brush'), engaged: () => this.brushOut },
     ].filter((lever) => lever.node);
     for (const lever of this.levers) lever.node.rotation.x = VEHICLE.leverThrow;
+    this.gauges = Object.entries({ Gauge_Speed: 'speed', Gauge_Water: 'water', Gauge_Snow: 'snow' })
+      .map(([name, reading]) => ({ node: findNode(model, name), reading, shown: 0 }))
+      .filter((gauge) => gauge.node)
+      .map((gauge) => ({ ...gauge, rest: gauge.node.quaternion.clone() }));
 
     const mount = findNode(model, 'CameraMount');
     if (mount && mount.parent) {
@@ -400,6 +406,14 @@ export class Zamboni {
     for (const lever of this.levers) {
       const target = lever.engaged() ? -V.leverThrow : V.leverThrow;
       lever.node.rotation.x = approach(lever.node.rotation.x, target, V.leverRate * frameDt);
+    }
+
+    this.readings.speed = Math.abs(this.speed) / V.maxForwardSpeed;
+    for (const gauge of this.gauges) {
+      const value = Math.min(Math.max(this.readings[gauge.reading], 0), 1);
+      gauge.shown += (value - gauge.shown) * (1 - Math.exp(-V.gaugeSmoothing * frameDt));
+      _q.setFromAxisAngle(AXES.y, V.gaugeSweep * (0.5 - gauge.shown));
+      gauge.node.quaternion.copy(gauge.rest).multiply(_q);
     }
 
     const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);

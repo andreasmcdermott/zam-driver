@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GATE, ICE, LEVELS, MODELS, RENDER, SIM, START } from './config.js';
+import { GATE, ICE, LEVELS, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
 import { Gate } from './gate.js';
 import { IceSurface } from './ice.js';
 import { Zamboni, buildFallbackZamboni } from './zamboni.js';
@@ -276,6 +276,8 @@ function snapshot() {
 
 function renderFrame(frameDt, alpha, force = false) {
   zamboni.conditionerDown = game.conditionerDown;
+  zamboni.readings.water = 1 - ice.paintedCount / (ice.totalCells * VEHICLE.waterTankRinkAreas);
+  zamboni.readings.snow = ice.coverage;
   zamboni.updateVisuals(alpha, frameDt, game.simTime);
   gate.update(frameDt);
   rig.update(frameDt, input.consumeMouse(), input.standing);
