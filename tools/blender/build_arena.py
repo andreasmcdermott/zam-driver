@@ -184,8 +184,6 @@ def board_art(B, M):
     f.sign("NORTHSTAR", 0, 0.6, 3.72, 0.41, 0.004, M["BannerNavy"])
     for x in (-2.7, 2.7):
         f.star(x, 0.6, 0.34, 0.004, M["BannerNavy"], M["BannerTeal"])
-    f = Facade(B, (1, 0), HX)
-    f.sign("ICE CREW", 0, 0.58, 2.18, 0.315, 0.005, M["BoardWhite"])
 
 
 def ring_pts():
@@ -242,31 +240,49 @@ def build_boards_glass(M, pts):
     n = len(pts)
     for i in range(n):
         a, b = pts[i], pts[(i + 1) % n]
-        gate = is_gate(a, b)
-        bands = [(FLOOR_Z, 1.0, M["Gate"])] if gate else [(FLOOR_Z, 0.2, M["Kick"]), (0.2, 1.0, M["BoardWhite"])]
+        if is_gate(a, b):
+            c = at(a, 0.12, 0)
+            B.boxs(c[0] - 0.04, c[0] + 0.04, c[1] - 0.04, c[1] + 0.04, CAP_H, pt_height(a), M["Stanchion"])
+            continue
+        bands = [(FLOOR_Z, 0.2, M["Kick"]), (0.2, 1.0, M["BoardWhite"])]
         for z0, z1, m in bands:
             B.quad(at(b, 0, z0), at(a, 0, z0), at(a, 0, z1), at(b, 0, z1), m)
         B.quad(
             at(a, BOARD_T, FLOOR_Z), at(b, BOARD_T, FLOOR_Z), at(b, BOARD_T, 1.0), at(a, BOARD_T, 1.0), M["BoardWhite"]
         )
-        cap = M["GateCap"] if gate else M["Cap"]
+        cap = M["Cap"]
         B.quad(at(b, 0, 1.0), at(a, 0, 1.0), at(a, 0, CAP_H), at(b, 0, CAP_H), cap)
         B.quad(at(a, CAP_T, 1.0), at(b, CAP_T, 1.0), at(b, CAP_T, CAP_H), at(a, CAP_T, CAP_H), cap)
         B.quad(at(a, CAP_T, CAP_H), at(b, CAP_T, CAP_H), at(b, 0, CAP_H), at(a, 0, CAP_H), cap)
         B.quad(at(a, BOARD_T, 1.0), at(b, BOARD_T, 1.0), at(b, CAP_T, 1.0), at(a, CAP_T, 1.0), cap)
-        if not gate:
-            ha, hb = pt_height(a), pt_height(b)
-            g = 0.06
-            G.quad(at(a, g, CAP_H), at(b, g, CAP_H), at(b, g, hb), at(a, g, ha), M["Glass"])
-            # The glass is already double-sided. A second face doubles its tint.
-            B.tube(at(a, g, ha), at(b, g, hb), 0.018, M["Rail"], 4)
+        ha, hb = pt_height(a), pt_height(b)
+        g = 0.06
+        G.quad(at(a, g, CAP_H), at(b, g, CAP_H), at(b, g, hb), at(a, g, ha), M["Glass"])
+        # The glass is already double-sided. A second face doubles its tint.
+        B.tube(at(a, g, ha), at(b, g, hb), 0.018, M["Rail"], 4)
         if a["arc"] is None or a["arc"] % 3 == 0:
             c = at(a, 0.12, 0)
             B.boxs(c[0] - 0.04, c[0] + 0.04, c[1] - 0.04, c[1] + 0.04, CAP_H, pt_height(a), M["Stanchion"])
+    for s in (-1, 1):
+        B.boxs(-HX - CAP_T, -HX, s * 1.5, s * 1.56, FLOOR_Z, CAP_H, M["GateFrame"])
     art = MB("BoardDecals")
     board_art(art, M)
     art.build()
     return B.build(), G.build()
+
+
+def build_gate_doors(M):
+    for name, s in (("GateDoor_N", 1), ("GateDoor_S", -1)):
+        D = MB(name)
+        half = BOARD_T / 2
+        D.boxs(-half, half, 0, -s * 1.49, 0.03, 1.0, M["Gate"])
+        D.boxs(-half - 0.04, half, 0, -s * 1.49, 1.0, CAP_H, M["GateCap"])
+        D.boxs(-half - 0.02, -half, -s * 0.2, -s * 1.3, 0.45, 0.55, M["GateCap"])
+        hinge = Vector((-HX - half - 0.006, s * 1.5, 0))
+        for tri in lettering("ICE CREW", (-HX - 0.001, 0, 0.58), 2.18, 0.315, (0, 1, 0)):
+            if s * sum(q.y for q in tri) > 0:
+                D.poly([q - hinge for q in tri], M["BoardWhite"])
+        D.build(loc=hinge)
 
 
 def build_booths(M):
@@ -647,6 +663,7 @@ def build():
     }
     pts = ring_pts()
     build_boards_glass(M, pts)
+    build_gate_doors(M)
     build_booths(M)
     build_bleachers(M)
     build_garage(M)

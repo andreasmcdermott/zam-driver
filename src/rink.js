@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RINK } from './config.js';
+import { GATE, RINK } from './config.js';
 
 export function roundedRectSignedDistance(x, z, hx = RINK.halfLength, hz = RINK.halfWidth, r = RINK.cornerRadius) {
   const qx = Math.abs(x) - (hx - r);
@@ -61,4 +61,21 @@ export function canvasRoundedRect(ctx, x, y, w, h, r) {
   ctx.lineTo(x, y + r);
   ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
   ctx.closePath();
+}
+
+export function playAreaContact(x, z, gateOpen) {
+  const rink = roundedRectSignedDistance(x, z);
+  if (gateOpen) {
+    const mid = (GATE.corridorBackX + GATE.corridorFrontX) / 2;
+    const qx = Math.abs(x - mid) - (GATE.corridorFrontX - GATE.corridorBackX) / 2;
+    const qz = Math.abs(z) - GATE.corridorHalfWidth;
+    const corridor = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
+    if (corridor < rink) {
+      return qx > qz
+        ? { distance: corridor, x: x < mid ? -1 : 1, z: 0 }
+        : { distance: corridor, x: 0, z: z < 0 ? -1 : 1 };
+    }
+  }
+  const n = roundedRectNormal(x, z);
+  return { distance: rink, x: n.x, z: n.z };
 }

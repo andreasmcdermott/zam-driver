@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VEHICLE } from './config.js';
-import { roundedRectNormal, roundedRectSignedDistance } from './rink.js';
+import { playAreaContact } from './rink.js';
 
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const _q = new THREE.Quaternion();
@@ -84,6 +84,7 @@ export class Zamboni {
     this.wheelRadius = VEHICLE.defaultWheelRadius;
     this.conditionerLocal = new THREE.Vector3(...VEHICLE.defaultConditioner);
     this.brushParts = [];
+    this.gateOpen = false;
     this.brushAngle = 0;
     this.eyeAnchor = new THREE.Object3D();
     this.model = null;
@@ -290,11 +291,8 @@ export class Zamboni {
       for (const o of V.collisionOffsets) {
         const cx = this.x + o * sh;
         const cz = this.z + o * ch;
-        const d = roundedRectSignedDistance(cx, cz);
-        if (d > -R) {
-          const n = roundedRectNormal(cx, cz);
-          this.#resolve(n.x, n.z, d + R);
-        }
+        const hit = playAreaContact(cx, cz, this.gateOpen);
+        if (hit.distance > -R) this.#resolve(hit.x, hit.z, hit.distance + R);
       }
     }
     if (this.contact) {

@@ -57,8 +57,21 @@ export const HEADING = {
   positiveIsTurnLeft: true,
 };
 
+export const GATE = {
+  corridorHalfWidth: 1.45,
+  corridorBackX: -40.4,
+  corridorFrontX: -27,
+  closeWhenPastX: -27.8,
+  swingRate: 1.3,
+  openAngle: Math.PI / 2,
+  doors: [
+    { node: 'GateDoor_N', swingSign: -1 },
+    { node: 'GateDoor_S', swingSign: 1 },
+  ],
+};
+
 export const START = {
-  x: -24,
+  x: -36,
   z: 0,
   headingFacingPositiveX: -Math.PI / 2,
 };

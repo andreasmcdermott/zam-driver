@@ -2,7 +2,8 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GOAL, ICE, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
+import { GATE, GOAL, ICE, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
+import { Gate } from './gate.js';
 import { IceSurface } from './ice.js';
 import { Zamboni, buildFallbackZamboni } from './zamboni.js';
 import { buildFallbackArena, createLighting, prepareArena } from './arena.js';
@@ -37,6 +38,7 @@ const lighting = createLighting(scene);
 const ice = new IceSurface({ maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
 scene.add(ice.mesh);
 
+const gate = new Gate();
 const zamboni = new Zamboni();
 zamboni.setModel(buildFallbackZamboni());
 scene.add(zamboni.root);
@@ -64,7 +66,7 @@ const game = {
   phase: 'title',
   time: 0,
   simTime: 0,
-  conditionerDown: true,
+  conditionerDown: false,
   resurfacing: false,
   impact: 0,
   result: null,
@@ -80,6 +82,7 @@ function dismissTitle() {
   game.phase = 'ready';
   ui.title.classList.add('hidden');
   hud.setStarted();
+  hud.toast('Drive out onto the ice');
   audio.start();
 }
 
@@ -92,8 +95,10 @@ input.onGesture(() => audio.start());
 function restart() {
   ice.reset();
   zamboni.reset(START.x, START.z, START.headingFacingPositiveX);
+  zamboni.gateOpen = true;
+  gate.open = true;
   game.time = 0;
-  game.conditionerDown = true;
+  game.conditionerDown = false;
   game.patchNoticeShown = false;
   game.result = null;
   game.resurfacing = false;
@@ -162,12 +167,18 @@ function simStep(dt) {
   let keys = input.keys;
   const throttle = keys.forward || keys.back;
   if (throttle && game.phase === 'title') dismissTitle();
-  if (throttle && game.phase === 'ready') game.phase = 'running';
   if (game.phase === 'finished') keys = IDLE_KEYS;
 
   const c0 = zamboni.conditionerWorld();
   zamboni.step(dt, keys);
   game.impact = Math.max(game.impact, zamboni.lastImpact);
+
+  if (gate.open && zamboni.x > GATE.closeWhenPastX) {
+    gate.open = false;
+    zamboni.gateOpen = false;
+    if (game.phase === 'ready') game.phase = 'running';
+    if (!game.conditionerDown) hud.toast('Gate closed — press E to lower the conditioner');
+  }
 
   game.resurfacing = game.conditionerDown && game.phase !== 'finished' && zamboni.speed > ICE.minPaintSpeed;
   if (game.resurfacing) {
@@ -194,6 +205,7 @@ function snapshot() {
     speed: zamboni.speed,
     conditionerDown: game.conditionerDown,
     brushOut: zamboni.brushOut,
+    gateOpen: gate.open,
     cameraMode: rig.mode,
     models: { ...game.models },
     result: game.result,
@@ -203,6 +215,7 @@ function snapshot() {
 
 function renderFrame(frameDt, alpha, force = false) {
   zamboni.updateVisuals(alpha, frameDt, game.simTime);
+  gate.update(frameDt);
   rig.update(frameDt, input.consumeMouse());
   ui.lookHint.textContent = input.lockBlocked
     ? 'Mouse capture is blocked in this window — drag to look around'
@@ -273,7 +286,9 @@ async function loadModels() {
   }
 
   if (aRes.status === 'fulfilled') {
-    scene.add(prepareArena(aRes.value.scene));
+    const arena = prepareArena(aRes.value.scene);
+    gate.attach(arena);
+    scene.add(arena);
     game.models.arena = 'glb';
   } else {
     scene.add(buildFallbackArena());
@@ -318,6 +333,7 @@ window.__game = {
 };
 
 zamboni.reset(START.x, START.z, START.headingFacingPositiveX);
+zamboni.gateOpen = true;
 ice.update(0, true);
 onResize();
 renderer.setAnimationLoop(frame);
