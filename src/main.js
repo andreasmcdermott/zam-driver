@@ -78,7 +78,6 @@ const ui = {
   titleBest: document.getElementById('title-best'),
   levels: document.getElementById('level-select'),
   resultsTitle: document.getElementById('results-title'),
-  resultsContinue: document.getElementById('results-continue'),
   resultsRestart: document.getElementById('results-restart'),
   resultsLevels: document.getElementById('results-levels'),
   results: document.getElementById('results'),
@@ -112,7 +111,7 @@ const describeBest = (best) =>
 const percent = (fraction) => `${+(fraction * 100).toFixed(1)}%`;
 
 const waterLeft = () => Math.max(0, 1 - ice.paintedCount / (ice.totalCells * game.level.tankRinkAreas));
-const isPlaying = () => ['ready', 'running', 'exit', 'extra'].includes(game.phase);
+const isPlaying = () => ['ready', 'running', 'exit'].includes(game.phase);
 
 function selectLevel(level) {
   game.level = level;
@@ -239,7 +238,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
 
-ui.resultsContinue.addEventListener('click', () => keepGoing());
 ui.resultsRestart.addEventListener('click', () => startGame());
 ui.resultsLevels.addEventListener('click', () => showMainMenu());
 input.onGesture(() => audio.start());
@@ -254,7 +252,6 @@ function restart() {
   game.patchNoticeShown = false;
   game.patchLeft = false;
   game.lowWaterWarned = false;
-  game.perfect = false;
   game.crashed = false;
   game.lastDentToast = -Infinity;
   boardMarks.clear();
@@ -264,37 +261,23 @@ function restart() {
   ice.update(game.simTime, true);
 }
 
-function keepGoing() {
-  if (game.phase !== 'finished' || game.perfect || game.crashed) return;
-  game.phase = 'extra';
-  ui.results.classList.add('hidden');
-  hud.toast('Keep going — 100% is out there');
-  enterPlay();
-}
-
 function showResults() {
   ui.resultsLevel.textContent = game.level.name;
   ui.results.classList.toggle('failed', game.crashed);
   ui.resultsStars.hidden = game.crashed;
-  ui.resultsRestart.classList.toggle('primary', ui.resultsContinue.hidden);
   ui.results.scrollTop = 0;
   ui.results.classList.remove('hidden');
   releasePointer();
 }
 
 function finish() {
-  const perfect = game.phase === 'extra';
   game.phase = 'finished';
-  game.perfect = perfect;
   const result = rateRun({ time: game.time, efficiency: ice.efficiency, distance: zamboni.distance });
-  ui.resultsTitle.textContent = perfect ? 'Perfect sheet — 100%' : 'Fresh sheet!';
-  ui.resultsContinue.hidden = perfect;
-  const { best, isNew } = perfect
-    ? { best: loadBest(game.level), isNew: false }
-    : saveBestIfBetter(game.level, result);
+  ui.resultsTitle.textContent = ice.coverage >= 1 ? 'Perfect sheet!' : 'Fresh sheet!';
+  const { best, isNew } = saveBestIfBetter(game.level, result);
   game.result = result;
   renderStars(ui.resultsStars, result.stars);
-  ui.resultsGrade.textContent = result.grade;
+  ui.resultsGrade.textContent = `${result.grade} · ${percent(ice.coverage)} covered`;
   ui.resultsTime.textContent = formatTime(result.time);
   ui.resultsEfficiency.textContent = `${Math.round(result.efficiency * 100)}%`;
   ui.resultsDistance.textContent = `${result.distance.toFixed(0)} m`;
@@ -306,8 +289,6 @@ function checkWater() {
   const water = waterLeft();
   if (water <= 0 && game.phase === 'running') {
     failRun('Out of water', 'The tank ran dry before the sheet was done. Overlap less.');
-  } else if (water <= 0 && game.phase === 'extra') {
-    failRun('Tank empty', 'The level was already done. Nothing left to lay down.');
   } else if (water < GOAL.lowWaterWarning && !game.lowWaterWarned && game.phase === 'running') {
     game.lowWaterWarned = true;
     hud.toast('Water is running low');
@@ -316,10 +297,6 @@ function checkWater() {
 
 function checkFinish() {
   if (game.phase === 'finished' || game.phase === 'title') return;
-  if (game.phase === 'extra') {
-    if (ice.coverage >= 1) finish();
-    return;
-  }
   if (game.phase === 'exit') {
     if (zamboni.x < GATE.finishWhenPastX) finish();
     return;
@@ -368,9 +345,6 @@ input.onAction((action) => {
     case 'restart':
       startGame();
       break;
-    case 'continue':
-      keepGoing();
-      break;
   }
 });
 
@@ -396,7 +370,6 @@ function failRun(title, note) {
   game.crashed = true;
   game.result = null;
   ui.resultsTitle.textContent = title;
-  ui.resultsContinue.hidden = true;
   renderStars(ui.resultsStars, 0);
   ui.resultsGrade.textContent = note;
   ui.resultsTime.textContent = formatTime(game.time);
@@ -433,7 +406,7 @@ function simStep(dt) {
   }
 
   game.simTime += dt;
-  if (game.phase === 'running' || game.phase === 'exit' || game.phase === 'extra') game.time += dt;
+  if (game.phase === 'running' || game.phase === 'exit') game.time += dt;
   checkFinish();
   checkWater();
 }

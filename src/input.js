@@ -17,7 +17,6 @@ const ACTION_KEYS = {
   KeyH: 'hud',
   KeyM: 'mute',
   KeyR: 'restart',
-  KeyK: 'continue',
   KeyP: 'pause',
   Escape: 'pause',
 };
