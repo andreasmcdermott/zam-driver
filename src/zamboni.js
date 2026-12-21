@@ -214,7 +214,6 @@ export class Zamboni {
     const before = s;
 
     this.brushExtension = approach(this.brushExtension, this.brushOut ? 1 : 0, V.brushExtendRate * dt);
-    const maxForward = V.maxForwardSpeed * (1 - (1 - V.brushSpeedFactor) * this.brushExtension);
 
     const fwd = keys.forward && !keys.back;
     const back = keys.back && !keys.forward;
@@ -222,14 +221,14 @@ export class Zamboni {
       s = approach(s, 0, V.brakeDeceleration * dt);
     } else if (fwd) {
       if (s < 0) s = approach(s, 0, V.reverseInputBrakeDeceleration * dt);
-      else s += V.acceleration * (1 - 0.6 * (s / maxForward) ** 2) * dt;
+      else s += V.acceleration * (1 - 0.6 * (s / V.maxForwardSpeed) ** 2) * dt;
     } else if (back) {
       if (s > 0) s = approach(s, 0, V.reverseInputBrakeDeceleration * dt);
       else s -= V.reverseAcceleration * dt;
     } else {
       s = approach(s, 0, V.coastDeceleration * dt);
     }
-    s = Math.min(Math.max(s, -V.maxReverseSpeed), Math.max(maxForward, s - V.brakeDeceleration * dt));
+    s = Math.min(Math.max(s, -V.maxReverseSpeed), V.maxForwardSpeed);
 
     const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     const maxSteer = V.maxSteerAngle * (1 - (V.steerSpeedReduction * Math.abs(s)) / V.maxForwardSpeed);

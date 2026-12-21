@@ -21,6 +21,7 @@ export const MASK = {
 export const ICE = {
   texturePixelsPerMetre: 32,
   stripeWidth: 2.0,
+  brushBoardBand: 0.5,
   minPaintSpeed: 0.1,
   dryingSeconds: 75,
   uploadHz: 15,
@@ -88,7 +89,6 @@ export const VEHICLE = {
   defaultConditioner: [0, 0, 1.9],
   brushReach: 0.5,
   brushExtendRate: 1.5,
-  brushSpeedFactor: 0.7,
   brushSpinRate: 14,
   pitchPerAccel: 0.012,
   rollPerLateralAccel: 0.01,

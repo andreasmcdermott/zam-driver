@@ -167,7 +167,7 @@ function simStep(dt) {
     const c1 = zamboni.conditionerWorld();
     const f = zamboni.forward();
     const half = ICE.stripeWidth / 2;
-    ice.paintSweep(c0.x, c0.z, c1.x, c1.z, f.x, f.z, half + VEHICLE.brushReach * zamboni.brushExtension, half, game.simTime);
+    ice.paintSweep(c0.x, c0.z, c1.x, c1.z, f.x, f.z, half, VEHICLE.brushReach * zamboni.brushExtension, game.simTime);
   }
 
   game.simTime += dt;

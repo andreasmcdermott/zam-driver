@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ICE, MASK, RINK } from './config.js';
-import { canvasRoundedRect, isInsideRink, roundedRectShape } from './rink.js';
+import { canvasRoundedRect, isInsideRink, roundedRectShape, roundedRectSignedDistance } from './rink.js';
 
 const HX = RINK.halfLength;
 const HZ = RINK.halfWidth;
@@ -26,6 +26,7 @@ export class IceSurface {
     const n = this.cols * this.rows;
 
     this.inside = new Uint8Array(n);
+    this.nearBoards = new Uint8Array(n);
     this.clean = new Uint8Array(n);
     this.wetTime = new Float32Array(n).fill(NEVER);
     this.totalCells = 0;
@@ -35,6 +36,7 @@ export class IceSurface {
         const x = -HX + (i + 0.5) * this.cell;
         if (isInsideRink(x, z)) {
           this.inside[j * this.cols + i] = 1;
+          if (roundedRectSignedDistance(x, z) > -ICE.brushBoardBand) this.nearBoards[j * this.cols + i] = 1;
           this.totalCells++;
         }
       }
@@ -95,7 +97,9 @@ export class IceSurface {
     this.dirty = true;
   }
 
-  paintSweep(x0, z0, x1, z1, fx, fz, leftReach, rightReach, now) {
+  paintSweep(x0, z0, x1, z1, fx, fz, half, brushReach, now) {
+    const leftReach = half + brushReach;
+    const rightReach = half;
     const dx = x1 - x0;
     const dz = z1 - z0;
     const along = dx * fx + dz * fz;
@@ -124,6 +128,7 @@ export class IceSurface {
         const t = a / along;
         const lat = (px - dx * t) * rx + (pz - dz * t) * rz;
         if (lat < -leftReach || lat > rightReach) continue;
+        if (lat < -half && !this.nearBoards[k]) continue;
         hits++;
         if (!this.clean[k]) {
           this.clean[k] = 1;
