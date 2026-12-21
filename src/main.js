@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GATE, GOAL, ICE, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
+import { GATE, GOAL, ICE, MODELS, RENDER, SIM, START } from './config.js';
 import { Gate } from './gate.js';
 import { IceSurface } from './ice.js';
 import { Zamboni, buildFallbackZamboni } from './zamboni.js';
@@ -182,7 +182,7 @@ function simStep(dt) {
     const c1 = zamboni.conditionerWorld();
     const f = zamboni.forward();
     const half = ICE.stripeWidth / 2;
-    ice.paintSweep(c0.x, c0.z, c1.x, c1.z, f.x, f.z, half, VEHICLE.brushReach * zamboni.brushExtension, game.simTime);
+    ice.paintSweep(c0.x, c0.z, c1.x, c1.z, f.x, f.z, half, zamboni.brushCleanReach, game.simTime);
   }
 
   game.simTime += dt;

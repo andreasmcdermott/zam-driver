@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VEHICLE } from './config.js';
+import { ICE, VEHICLE } from './config.js';
 import { playAreaContact } from './rink.js';
 
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -86,6 +86,8 @@ export class Zamboni {
     this.brushParts = [];
     this.gateOpen = false;
     this.brushAngle = 0;
+    this.brushReach = 0;
+    this.brushLocal = { x: VEHICLE.defaultBrush[0], z: VEHICLE.defaultBrush[1] };
     this.eyeAnchor = new THREE.Object3D();
     this.model = null;
   }
@@ -169,6 +171,8 @@ export class Zamboni {
       .map((name) => findNode(model, name))
       .filter(Boolean)
       .map((node) => ({ node, restX: node.position.x, spins: node.name === 'BoardBrush' }));
+    const brush = this.brushParts.find((p) => p.spins);
+    if (brush) this.brushLocal = { x: brush.restX, z: brush.node.position.z };
 
     const mount = findNode(model, 'CameraMount');
     if (mount && mount.parent) {
@@ -191,6 +195,7 @@ export class Zamboni {
   reset(x, z, heading) {
     this.brushOut = false;
     this.brushExtension = 0;
+    this.brushReach = 0;
     this.x = x;
     this.z = z;
     this.heading = heading;
@@ -300,6 +305,31 @@ export class Zamboni {
       this.vx *= bleed;
       this.vz *= bleed;
     }
+    this.#springBrush(dt);
+  }
+
+  #springBrush(dt) {
+    const V = VEHICLE;
+    const c = Math.cos(this.heading);
+    const s = Math.sin(this.heading);
+    const { x: lx, z: lz } = this.brushLocal;
+    const px = this.x + lx * c + lz * s;
+    const pz = this.z - lx * s + lz * c;
+
+    let room = V.brushReach * this.brushExtension;
+    for (let i = 0; i < 3 && room > 0; i++) {
+      const hit = playAreaContact(px - c * room, pz + s * room, this.gateOpen);
+      const overlap = hit.distance + V.brushDiscRadius;
+      if (overlap <= 0) break;
+      const outward = Math.max(0.3, -c * hit.x + s * hit.z);
+      room = Math.max(0, room - overlap / outward);
+    }
+    this.brushReach = room < this.brushReach ? room : approach(this.brushReach, room, V.brushSpringRate * dt);
+  }
+
+  get brushCleanReach() {
+    if (this.brushReach < 0.02) return 0;
+    return Math.max(0, -this.brushLocal.x + this.brushReach + VEHICLE.brushDiscRadius - ICE.stripeWidth / 2);
   }
 
   #resolve(nx, nz, depth) {
@@ -353,9 +383,9 @@ export class Zamboni {
       this.steeringWheel.quaternion.copy(this.steeringRest).multiply(_q2);
     }
 
-    if (this.brushExtension > 0) this.brushAngle += V.brushSpinRate * this.brushExtension * frameDt;
+    if (this.brushReach > 0) this.brushAngle += V.brushSpinRate * this.brushExtension * frameDt;
     for (const part of this.brushParts) {
-      part.node.position.x = part.restX - V.brushReach * this.brushExtension;
+      part.node.position.x = part.restX - this.brushReach;
       if (part.spins) part.node.rotation.y = this.brushAngle;
     }
 
