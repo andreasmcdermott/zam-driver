@@ -15,6 +15,7 @@ export class Hud {
     this.root = $('hud');
     this.el = {
       coverage: $('hud-coverage'),
+      goal: $('hud-goal'),
       coverageBar: $('hud-coverage-bar'),
       time: $('hud-time'),
       efficiency: $('hud-efficiency'),
@@ -72,7 +73,8 @@ export class Hud {
     if (force || now - this.lastText > 0.1) {
       this.lastText = now;
       const cov = state.coverage * 100;
-      this.el.coverage.textContent = cov.toFixed(1);
+      this.el.coverage.textContent = (Math.floor(cov * 10 + 1e-6) / 10).toFixed(1);
+      this.el.goal.textContent = state.goalLabel;
       this.el.coverageBar.style.width = `${Math.min(cov, 100)}%`;
       this.el.time.textContent = formatTime(state.time);
       this.el.efficiency.textContent = `${Math.round(state.efficiency * 100)}%`;

@@ -39,12 +39,16 @@ export const ICE = {
 };
 
 export const GOAL = {
-  finishCoverage: 0.99,
-  largestPatchAllowed: 0.5,
   parTimeSeconds: 210,
   starThresholds: [0.45, 0.6, 0.72, 0.84],
-  bestKey: 'zamboni.best.v1',
+  levelKey: 'zamboni.level',
 };
+
+export const LEVELS = [
+  { id: 'rec', name: 'Rec league', coverage: 0.98, largestPatchAllowed: 0.5, bestKey: 'zamboni.best.v1.rec' },
+  { id: 'pro', name: 'Pro', coverage: 0.99, largestPatchAllowed: 0.4, bestKey: 'zamboni.best.v1' },
+  { id: 'playoff', name: 'Playoff ice', coverage: 0.995, largestPatchAllowed: 0.3, bestKey: 'zamboni.best.v1.playoff' },
+];
 
 export const SIM = {
   fixedDt: 1 / 120,

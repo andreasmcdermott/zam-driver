@@ -17,6 +17,8 @@ const ACTION_KEYS = {
   KeyH: 'hud',
   KeyM: 'mute',
   KeyR: 'restart',
+  KeyK: 'continue',
+  KeyL: 'levels',
 };
 
 const EMPTY = () => ({ forward: false, back: false, left: false, right: false, brake: false });

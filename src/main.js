@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GATE, GOAL, ICE, MODELS, RENDER, SIM, START } from './config.js';
+import { GATE, ICE, LEVELS, MODELS, RENDER, SIM, START } from './config.js';
 import { Gate } from './gate.js';
 import { IceSurface } from './ice.js';
 import { Zamboni, buildFallbackZamboni } from './zamboni.js';
@@ -11,7 +11,7 @@ import { CameraRig } from './camera.js';
 import { Input } from './input.js';
 import { Hud, formatTime, renderStars } from './hud.js';
 import { GameAudio } from './audio.js';
-import { loadBest, rateRun, saveBestIfBetter } from './score.js';
+import { loadBest, loadLevel, rateRun, saveBestIfBetter, saveLevel } from './score.js';
 
 const container = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -52,6 +52,11 @@ const ui = {
   title: document.getElementById('title'),
   lookHint: document.getElementById('hud-look-hint'),
   titleBest: document.getElementById('title-best'),
+  levels: document.getElementById('level-select'),
+  resultsTitle: document.getElementById('results-title'),
+  resultsContinue: document.getElementById('results-continue'),
+  resultsRestart: document.getElementById('results-restart'),
+  resultsLevels: document.getElementById('results-levels'),
   startButton: document.getElementById('start-button'),
   results: document.getElementById('results'),
   resultsStars: document.getElementById('results-stars'),
@@ -64,6 +69,7 @@ const ui = {
 
 const game = {
   phase: 'title',
+  level: loadLevel(),
   time: 0,
   simTime: 0,
   conditionerDown: false,
@@ -75,7 +81,27 @@ const game = {
 
 const describeBest = (best) =>
   best ? `Best: ${'★'.repeat(best.stars)} · ${formatTime(best.time)} · ${Math.round(best.efficiency * 100)}% efficient` : '';
-ui.titleBest.textContent = describeBest(loadBest());
+const percent = (fraction) => `${+(fraction * 100).toFixed(1)}%`;
+
+function renderLevels() {
+  ui.levels.replaceChildren(
+    ...LEVELS.map((level) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = level === game.level ? 'level selected' : 'level';
+      button.textContent = `${level.name} · ${percent(level.coverage)}`;
+      button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        game.level = level;
+        saveLevel(level);
+        renderLevels();
+      });
+      return button;
+    }),
+  );
+  ui.titleBest.textContent = describeBest(loadBest(game.level));
+}
+renderLevels();
 
 function dismissTitle() {
   if (game.phase !== 'title') return;
@@ -86,10 +112,13 @@ function dismissTitle() {
   audio.start();
 }
 
-ui.title.addEventListener('click', () => {
+ui.startButton.addEventListener('click', () => {
   dismissTitle();
   input.requestLock();
 });
+ui.resultsContinue.addEventListener('click', () => keepGoing());
+ui.resultsRestart.addEventListener('click', () => restart());
+ui.resultsLevels.addEventListener('click', () => showLevels());
 input.onGesture(() => audio.start());
 
 function restart() {
@@ -100,6 +129,7 @@ function restart() {
   game.time = 0;
   game.conditionerDown = false;
   game.patchNoticeShown = false;
+  game.perfect = false;
   game.result = null;
   game.resurfacing = false;
   if (game.phase !== 'title') game.phase = 'ready';
@@ -107,25 +137,51 @@ function restart() {
   ice.update(game.simTime, true);
 }
 
+function showLevels() {
+  restart();
+  game.phase = 'title';
+  renderLevels();
+  ui.title.classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function keepGoing() {
+  if (game.phase !== 'finished' || game.perfect) return;
+  game.phase = 'extra';
+  ui.results.classList.add('hidden');
+  hud.toast('Keep going — 100% is out there');
+  input.requestLock();
+}
+
 function finish() {
+  const perfect = game.phase === 'extra';
   game.phase = 'finished';
+  game.perfect = perfect;
   const result = rateRun({ time: game.time, efficiency: ice.efficiency, distance: zamboni.distance });
+  ui.resultsTitle.textContent = perfect ? 'Perfect sheet — 100%' : `Fresh sheet! ${game.level.name}`;
+  ui.resultsContinue.hidden = perfect;
+  const { best, isNew } = perfect
+    ? { best: loadBest(game.level), isNew: false }
+    : saveBestIfBetter(game.level, result);
   game.result = result;
-  const { best, isNew } = saveBestIfBetter(result);
   renderStars(ui.resultsStars, result.stars);
   ui.resultsGrade.textContent = result.grade;
   ui.resultsTime.textContent = formatTime(result.time);
   ui.resultsEfficiency.textContent = `${Math.round(result.efficiency * 100)}%`;
   ui.resultsDistance.textContent = `${result.distance.toFixed(0)} m`;
   ui.resultsBest.textContent = isNew ? 'New personal best!' : describeBest(best);
-  ui.titleBest.textContent = describeBest(best);
   ui.results.classList.remove('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
 function checkFinish() {
-  if (game.phase === 'finished' || game.phase === 'title' || ice.coverage < GOAL.finishCoverage) return;
-  if (!ice.hasUnwashedPatch(GOAL.largestPatchAllowed)) {
+  if (game.phase === 'finished' || game.phase === 'title') return;
+  if (game.phase === 'extra') {
+    if (ice.coverage >= 1) finish();
+    return;
+  }
+  if (ice.coverage < game.level.coverage) return;
+  if (!ice.hasUnwashedPatch(game.level.largestPatchAllowed)) {
     finish();
   } else if (!game.patchNoticeShown) {
     game.patchNoticeShown = true;
@@ -154,6 +210,12 @@ input.onAction((action) => {
       break;
     case 'restart':
       restart();
+      break;
+    case 'continue':
+      keepGoing();
+      break;
+    case 'levels':
+      showLevels();
       break;
   }
 });
@@ -186,7 +248,7 @@ function simStep(dt) {
   }
 
   game.simTime += dt;
-  if (game.phase === 'running') game.time += dt;
+  if (game.phase === 'running' || game.phase === 'extra') game.time += dt;
   checkFinish();
 }
 
@@ -196,6 +258,8 @@ function snapshot() {
     running: game.phase === 'running',
     finished: game.phase === 'finished',
     coverage: ice.coverage,
+    level: game.level.id,
+    goalLabel: `${percent(game.level.coverage)} · ${game.level.name}`,
     efficiency: ice.efficiency,
     time: game.time,
     distance: zamboni.distance,

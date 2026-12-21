@@ -301,3 +301,41 @@ button {
 .look-hint.hidden {
   display: none;
 }
+
+.levels {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 14px 0 6px;
+}
+
+button.level,
+button.secondary {
+  font-size: 13px;
+  padding: 7px 14px;
+  color: rgba(234, 243, 250, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+button.level.selected {
+  color: #0d1a26;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+}
+
+.results-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.results-actions button {
+  font-size: 14px;
+  padding: 8px 16px;
+}
+
+.results-actions kbd {
+  margin-left: 4px;
+}

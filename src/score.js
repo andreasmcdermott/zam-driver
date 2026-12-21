@@ -1,4 +1,4 @@
-import { GOAL } from './config.js';
+import { GOAL, LEVELS } from './config.js';
 
 const GRADES = ['Slushy', 'Skateable', 'Smooth', 'Glassy', 'Mirror finish'];
 
@@ -9,20 +9,37 @@ export function rateRun({ time, efficiency, distance }) {
   return { time, efficiency, distance, score, stars, grade: GRADES[stars - 1] };
 }
 
-export function loadBest() {
+export function loadLevel() {
   try {
-    const raw = localStorage.getItem(GOAL.bestKey);
+    const id = localStorage.getItem(GOAL.levelKey);
+    return LEVELS.find((l) => l.id === id) || LEVELS[0];
+  } catch {
+    return LEVELS[0];
+  }
+}
+
+export function saveLevel(level) {
+  try {
+    localStorage.setItem(GOAL.levelKey, level.id);
+  } catch {
+    return;
+  }
+}
+
+export function loadBest(level) {
+  try {
+    const raw = localStorage.getItem(level.bestKey);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-export function saveBestIfBetter(result) {
-  const best = loadBest();
+export function saveBestIfBetter(level, result) {
+  const best = loadBest(level);
   if (best && best.score >= result.score) return { best, isNew: false };
   try {
-    localStorage.setItem(GOAL.bestKey, JSON.stringify(result));
+    localStorage.setItem(level.bestKey, JSON.stringify(result));
   } catch {
     return { best: result, isNew: true };
   }

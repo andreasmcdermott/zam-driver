@@ -13,6 +13,7 @@
         <div class="label">Coverage</div>
         <div class="coverage"><span id="hud-coverage">0.0</span><small>%</small></div>
         <div class="bar"><div id="hud-coverage-bar"></div></div>
+        <div class="row"><span>Goal</span><span id="hud-goal"></span></div>
         <div class="row"><span>Time</span><span id="hud-time">0:00.0</span></div>
         <div class="row"><span>Efficiency</span><span id="hud-efficiency">100%</span></div>
       </div>
@@ -27,7 +28,7 @@
         <div id="hud-brush" class="conditioner idle">Board brush in</div>
       </div>
 
-      <div class="hints">W/S drive · A/D steer · Space brake · E conditioner · Q board brush · V look ahead · hold mouse button to stand · H hud · M mute · R restart</div>
+      <div class="hints">W/S drive · A/D steer · Space brake · E conditioner · Q board brush · V look ahead · hold mouse button to stand · H hud · M mute · R restart · L levels</div>
       <div id="hud-look-hint" class="look-hint hidden">Click to look around with the mouse</div>
       <div id="hud-toast" class="toast"></div>
     </div>
@@ -45,8 +46,9 @@
           <li><kbd>Mouse</kbd> look around &nbsp; <kbd>V</kbd> look ahead</li>
           <li><kbd>Hold mouse button</kbd> stand up and lean toward where you look</li>
           <li><kbd>H</kbd> hide HUD</li>
-          <li><kbd>M</kbd> mute &nbsp; <kbd>R</kbd> restart</li>
+          <li><kbd>M</kbd> mute &nbsp; <kbd>R</kbd> restart &nbsp; <kbd>L</kbd> levels</li>
         </ul>
+        <div id="level-select" class="levels"></div>
         <p id="title-best" class="best"></p>
         <button id="start-button" type="button">Click to start</button>
       </div>
@@ -54,7 +56,7 @@
 
     <div id="results" class="overlay hidden">
       <div class="card">
-        <h1>Fresh sheet!</h1>
+        <h1 id="results-title">Fresh sheet!</h1>
         <div id="results-stars" class="stars"></div>
         <div id="results-grade" class="grade"></div>
         <div class="results-grid">
@@ -63,7 +65,11 @@
           <span>Distance</span><span id="results-distance"></span>
         </div>
         <p id="results-best" class="best"></p>
-        <p class="subtitle">Press <kbd>R</kbd> to resurface again</p>
+        <div class="results-actions">
+          <button id="results-continue" type="button">Keep going <kbd>K</kbd></button>
+          <button id="results-restart" type="button" class="secondary">Again <kbd>R</kbd></button>
+          <button id="results-levels" type="button" class="secondary">Levels <kbd>L</kbd></button>
+        </div>
       </div>
     </div>
 
