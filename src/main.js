@@ -94,6 +94,7 @@ function restart() {
   zamboni.reset(START.x, START.z, START.headingFacingPositiveX);
   game.time = 0;
   game.conditionerDown = true;
+  game.patchNoticeShown = false;
   game.result = null;
   game.resurfacing = false;
   if (game.phase !== 'title') game.phase = 'ready';
@@ -118,7 +119,13 @@ function finish() {
 }
 
 function checkFinish() {
-  if (game.phase !== 'finished' && game.phase !== 'title' && ice.coverage >= GOAL.finishCoverage) finish();
+  if (game.phase === 'finished' || game.phase === 'title' || ice.coverage < GOAL.finishCoverage) return;
+  if (!ice.hasUnwashedPatch(GOAL.largestPatchAllowed)) {
+    finish();
+  } else if (!game.patchNoticeShown) {
+    game.patchNoticeShown = true;
+    hud.toast('Almost there — a patch is still unwashed');
+  }
 }
 
 input.onAction((action) => {

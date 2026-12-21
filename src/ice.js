@@ -71,6 +71,32 @@ export class IceSurface {
     return this.paintedCount ? this.cleanCount / this.paintedCount : 1;
   }
 
+  hasUnwashedPatch(sizeMetres) {
+    if (this.patchCheckedAt === this.cleanCount) return this.patchFound;
+    const size = Math.max(1, Math.round(sizeMetres / this.cell));
+    const cols = this.cols;
+    const run = (this.patchRun ??= new Uint16Array(cols * this.rows));
+    let found = false;
+    for (let j = 0; j < this.rows && !found; j++) {
+      for (let i = 0; i < cols; i++) {
+        const k = j * cols + i;
+        if (!this.inside[k] || this.clean[k]) {
+          run[k] = 0;
+          continue;
+        }
+        const side = i && j ? Math.min(run[k - 1], run[k - cols], run[k - cols - 1]) + 1 : 1;
+        run[k] = side;
+        if (side >= size) {
+          found = true;
+          break;
+        }
+      }
+    }
+    this.patchCheckedAt = this.cleanCount;
+    this.patchFound = found;
+    return found;
+  }
+
   reset() {
     this.clean.fill(0);
     this.wetTime.fill(NEVER);

@@ -40,6 +40,7 @@ export const ICE = {
 
 export const GOAL = {
   finishCoverage: 0.99,
+  largestPatchAllowed: 0.5,
   parTimeSeconds: 210,
   starThresholds: [0.45, 0.6, 0.72, 0.84],
   bestKey: 'zamboni.best.v1',
