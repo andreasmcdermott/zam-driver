@@ -72,10 +72,10 @@ export function playAreaContact(x, z, gateOpen) {
     const corridor = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
     if (corridor < rink) {
       return qx > qz
-        ? { distance: corridor, x: x < mid ? -1 : 1, z: 0 }
-        : { distance: corridor, x: 0, z: z < 0 ? -1 : 1 };
+        ? { distance: corridor, x: x < mid ? -1 : 1, z: 0, boards: false }
+        : { distance: corridor, x: 0, z: z < 0 ? -1 : 1, boards: false };
     }
   }
   const n = roundedRectNormal(x, z);
-  return { distance: rink, x: n.x, z: n.z };
+  return { distance: rink, x: n.x, z: n.z, boards: true };
 }

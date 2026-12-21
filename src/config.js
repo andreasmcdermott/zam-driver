@@ -61,6 +61,26 @@ export const HEADING = {
   positiveIsTurnLeft: true,
 };
 
+export const COLLISION = {
+  dentSpeed: 1.4,
+  crashSpeed: 2.8,
+  scrapeMinSpeed: 0.4,
+  dentToastSeconds: 3,
+};
+
+export const BOARD_MARKS = {
+  maxScrapes: 4000,
+  maxDents: 48,
+  scrapeSpacing: 0.18,
+  surfaceOffset: 0.012,
+  dentHeight: 0.6,
+  streaks: [
+    { height: 0.78, thickness: 0.05, jitter: 0.03, color: '#2b4f9e' },
+    { height: 0.52, thickness: 0.07, jitter: 0.04, color: '#20242b' },
+    { height: 0.3, thickness: 0.035, jitter: 0.03, color: '#2b2f36' },
+  ],
+};
+
 export const GATE = {
   corridorHalfWidth: 1.45,
   corridorBackX: -40.4,

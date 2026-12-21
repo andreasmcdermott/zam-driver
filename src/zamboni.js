@@ -86,6 +86,7 @@ export class Zamboni {
     this.brushParts = [];
     this.levers = [];
     this.gauges = [];
+    this.wallHit = null;
     this.readings = { speed: 0, water: 1, snow: 0 };
     this.conditionerDown = false;
     this.gateOpen = false;
@@ -304,6 +305,7 @@ export class Zamboni {
     const V = VEHICLE;
     const R = V.collisionRadius;
     this.contact = false;
+    this.wallHit = null;
     for (let iter = 0; iter < 2; iter++) {
       const sh = Math.sin(this.heading);
       const ch = Math.cos(this.heading);
@@ -311,7 +313,11 @@ export class Zamboni {
         const cx = this.x + o * sh;
         const cz = this.z + o * ch;
         const hit = playAreaContact(cx, cz, this.gateOpen);
-        if (hit.distance > -R) this.#resolve(hit.x, hit.z, hit.distance + R);
+        if (hit.distance > -R) {
+          const touch = { x: cx - hit.x * hit.distance, z: cz - hit.z * hit.distance, nx: hit.x, nz: hit.z, boards: hit.boards };
+          const speedInto = this.#resolve(hit.x, hit.z, hit.distance + R);
+          if (!this.wallHit || speedInto > this.wallHit.speed) this.wallHit = { ...touch, speed: speedInto };
+        }
       }
     }
     if (this.contact) {
@@ -356,6 +362,7 @@ export class Zamboni {
       this.vz -= nz * vn * (1 + VEHICLE.wallRestitution);
       this.lastImpact = Math.max(this.lastImpact, vn);
     }
+    return Math.max(vn, 0);
   }
 
   applyPose(alpha) {

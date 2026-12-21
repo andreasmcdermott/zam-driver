@@ -2,7 +2,8 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GATE, ICE, LEVELS, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
+import { COLLISION, GATE, ICE, LEVELS, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
+import { BoardMarks } from './boardMarks.js';
 import { Gate } from './gate.js';
 import { IceSurface } from './ice.js';
 import { Zamboni, buildFallbackZamboni } from './zamboni.js';
@@ -39,6 +40,7 @@ const ice = new IceSurface({ maxAnisotropy: renderer.capabilities.getMaxAnisotro
 scene.add(ice.mesh);
 
 const gate = new Gate();
+const boardMarks = new BoardMarks(scene);
 const zamboni = new Zamboni();
 zamboni.setModel(buildFallbackZamboni());
 scene.add(zamboni.root);
@@ -69,6 +71,8 @@ const ui = {
 
 const game = {
   phase: 'title',
+  crashed: false,
+  lastDentToast: -Infinity,
   level: loadLevel(),
   time: 0,
   simTime: 0,
@@ -130,6 +134,9 @@ function restart() {
   game.conditionerDown = false;
   game.patchNoticeShown = false;
   game.perfect = false;
+  game.crashed = false;
+  game.lastDentToast = -Infinity;
+  boardMarks.clear();
   game.result = null;
   game.resurfacing = false;
   if (game.phase !== 'title') game.phase = 'ready';
@@ -146,7 +153,7 @@ function showLevels() {
 }
 
 function keepGoing() {
-  if (game.phase !== 'finished' || game.perfect) return;
+  if (game.phase !== 'finished' || game.perfect || game.crashed) return;
   game.phase = 'extra';
   ui.results.classList.add('hidden');
   hud.toast('Keep going — 100% is out there');
@@ -220,6 +227,39 @@ input.onAction((action) => {
   }
 });
 
+function handleWallContact() {
+  const hit = zamboni.wallHit;
+  if (!hit || game.phase === 'finished' || game.phase === 'title') return;
+  if (hit.speed >= COLLISION.crashSpeed) {
+    if (hit.boards) boardMarks.addDent(hit.x, hit.z, hit.nx, hit.nz, 1.3);
+    crash();
+  } else if (hit.speed >= COLLISION.dentSpeed) {
+    if (hit.boards) boardMarks.addDent(hit.x, hit.z, hit.nx, hit.nz, 0.4 + 0.25 * hit.speed);
+    if (game.simTime - game.lastDentToast > COLLISION.dentToastSeconds) {
+      game.lastDentToast = game.simTime;
+      hud.toast('Easy — that left a dent in the boards');
+    }
+  } else if (hit.boards && Math.abs(zamboni.speed) > COLLISION.scrapeMinSpeed) {
+    boardMarks.addScrape(hit.x, hit.z, hit.nx, hit.nz);
+  }
+}
+
+function crash() {
+  game.phase = 'finished';
+  game.crashed = true;
+  game.result = null;
+  ui.resultsTitle.textContent = 'Crashed into the boards';
+  ui.resultsContinue.hidden = true;
+  renderStars(ui.resultsStars, 0);
+  ui.resultsGrade.textContent = 'Too hard, too straight. Run over.';
+  ui.resultsTime.textContent = formatTime(game.time);
+  ui.resultsEfficiency.textContent = `${Math.round(ice.efficiency * 100)}%`;
+  ui.resultsDistance.textContent = `${zamboni.distance.toFixed(0)} m`;
+  ui.resultsBest.textContent = `Coverage reached: ${percent(ice.coverage)}`;
+  ui.results.classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
 const IDLE_KEYS = { forward: false, back: false, left: false, right: false, brake: true };
 
 function simStep(dt) {
@@ -231,6 +271,7 @@ function simStep(dt) {
   const c0 = zamboni.conditionerWorld();
   zamboni.step(dt, keys);
   game.impact = Math.max(game.impact, zamboni.lastImpact);
+  handleWallContact();
 
   if (gate.open && zamboni.x > GATE.closeWhenPastX) {
     gate.open = false;
@@ -259,6 +300,7 @@ function snapshot() {
     finished: game.phase === 'finished',
     coverage: ice.coverage,
     level: game.level.id,
+    crashed: game.crashed,
     goalLabel: `${percent(game.level.coverage)} · ${game.level.name}`,
     efficiency: ice.efficiency,
     time: game.time,
