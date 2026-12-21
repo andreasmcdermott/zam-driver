@@ -1,0 +1,127 @@
+export const RINK = {
+  halfLength: 30.5,
+  halfWidth: 13,
+  cornerRadius: 8.5,
+  boardHeight: 1.07,
+  goalLineX: 26.5,
+  blueLineX: 7.62,
+  faceoffRadius: 4.57,
+  endFaceoffX: 20.5,
+  faceoffZ: 6.7,
+  neutralDotX: 6.1,
+  creaseRadius: 1.83,
+};
+
+export const MASK = {
+  cellSize: 0.1,
+  cols: 610,
+  rows: 260,
+};
+
+export const ICE = {
+  texturePixelsPerMetre: 32,
+  stripeWidth: 2.0,
+  minPaintSpeed: 0.1,
+  dryingSeconds: 75,
+  uploadHz: 15,
+  roughnessUsed: 0.68,
+  roughnessFresh: 0.2,
+  roughnessWet: 0.04,
+  wetDarken: 0.3,
+  cleanBaseColor: '#d9e8f2',
+  seed: 1337,
+};
+
+export const GOAL = {
+  finishCoverage: 0.99,
+  parTimeSeconds: 210,
+  starThresholds: [0.45, 0.6, 0.72, 0.84],
+  bestKey: 'zamboni.best.v1',
+};
+
+export const SIM = {
+  fixedDt: 1 / 120,
+  maxFrameDt: 0.1,
+};
+
+export const HEADING = {
+  rotationYEqualsHeading: true,
+  forwardIsNegativeZAtHeadingZero: true,
+  positiveIsTurnLeft: true,
+};
+
+export const START = {
+  x: -24,
+  z: 0,
+  headingFacingPositiveX: -Math.PI / 2,
+};
+
+export const VEHICLE = {
+  maxForwardSpeed: 5,
+  maxReverseSpeed: 2,
+  acceleration: 1.3,
+  reverseAcceleration: 1.0,
+  brakeDeceleration: 4.0,
+  reverseInputBrakeDeceleration: 3.0,
+  coastDeceleration: 0.45,
+  maxSteerAngle: 0.6,
+  steerSpeedReduction: 0.35,
+  steerRate: 1.6,
+  steerReturnRate: 2.2,
+  defaultWheelbase: 2.4,
+  lateralGrip: 5.5,
+  collisionRadius: 1.0,
+  collisionOffsets: [-1.3, 0, 1.3],
+  wallSpeedBleed: 0.8,
+  wallRestitution: 0.05,
+  defaultWheelRadius: 0.4,
+  wheelSpinSign: 1,
+  steeringWheelAxis: 'y',
+  steeringWheelRatio: 4,
+  steeringWheelSign: 1,
+  defaultCameraMount: [-0.3, 2.05, -0.55],
+  defaultConditioner: [0, 0, 1.9],
+  brushReach: 0.5,
+  brushExtendRate: 1.5,
+  brushSpeedFactor: 0.7,
+  brushSpinRate: 14,
+  pitchPerAccel: 0.012,
+  rollPerLateralAccel: 0.01,
+  maxTilt: 0.05,
+  tiltSmoothing: 4,
+  vibrationAmplitude: 0.004,
+};
+
+export const CAMERA = {
+  fov: 75,
+  near: 0.05,
+  far: 400,
+  mouseSensitivity: 0.0022,
+  maxYaw: (165 * Math.PI) / 180,
+  maxPitch: (45 * Math.PI) / 180,
+  recenterRate: 6,
+  chaseDistance: 9,
+  chaseHeight: 4.5,
+  chaseLookAhead: 3,
+  chaseSmoothing: 4,
+};
+
+export const RENDER = {
+  maxPixelRatio: 2,
+  exposure: 0.9,
+  background: '#1a2230',
+  fogNear: 45,
+  fogFar: 160,
+  shadowMapSize: 1024,
+  shadowExtent: 7,
+};
+
+export const MODELS = {
+  zamboni: 'models/zamboni.glb',
+  arena: 'models/arena.glb',
+};
+
+export const HUD = {
+  minimapScale: 4,
+  minimapHz: 6,
+};

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zamboni — Fresh Sheet</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" class="hidden-until-start">
+      <div class="panel stats">
+        <div class="label">Coverage</div>
+        <div class="coverage"><span id="hud-coverage">0.0</span><small>%</small></div>
+        <div class="bar"><div id="hud-coverage-bar"></div></div>
+        <div class="row"><span>Time</span><span id="hud-time">0:00.0</span></div>
+        <div class="row"><span>Efficiency</span><span id="hud-efficiency">100%</span></div>
+      </div>
+
+      <div class="panel minimap-panel">
+        <canvas id="hud-minimap"></canvas>
+      </div>
+
+      <div class="panel drive">
+        <div class="speed"><span id="hud-speed">0</span><small>km/h</small></div>
+        <div id="hud-conditioner" class="conditioner down">Conditioner down</div>
+        <div id="hud-brush" class="conditioner idle">Board brush in</div>
+      </div>
+
+      <div class="hints">W/S drive · A/D steer · Space brake · E conditioner · Q board brush · V look ahead · C camera · H hud · M mute · R restart</div>
+      <div id="hud-look-hint" class="look-hint hidden">Click to look around with the mouse</div>
+      <div id="hud-toast" class="toast"></div>
+    </div>
+
+    <div id="title" class="overlay">
+      <div class="card">
+        <h1>Fresh Sheet</h1>
+        <p class="subtitle">Resurface the rink. Take your time — or don't.</p>
+        <ul class="controls">
+          <li><kbd>W</kbd><kbd>S</kbd> drive / reverse</li>
+          <li><kbd>A</kbd><kbd>D</kbd> steer</li>
+          <li><kbd>Space</kbd> brake</li>
+          <li><kbd>E</kbd> raise / lower conditioner</li>
+          <li><kbd>Q</kbd> extend / retract board brush (reaches the boards, but slower)</li>
+          <li><kbd>Mouse</kbd> look around &nbsp; <kbd>V</kbd> look ahead</li>
+          <li><kbd>C</kbd> chase camera &nbsp; <kbd>H</kbd> hide HUD</li>
+          <li><kbd>M</kbd> mute &nbsp; <kbd>R</kbd> restart</li>
+        </ul>
+        <p id="title-best" class="best"></p>
+        <button id="start-button" type="button">Click to start</button>
+      </div>
+    </div>
+
+    <div id="results" class="overlay hidden">
+      <div class="card">
+        <h1>Fresh sheet!</h1>
+        <div id="results-stars" class="stars"></div>
+        <div id="results-grade" class="grade"></div>
+        <div class="results-grid">
+          <span>Time</span><span id="results-time"></span>
+          <span>Efficiency</span><span id="results-efficiency"></span>
+          <span>Distance</span><span id="results-distance"></span>
+        </div>
+        <p id="results-best" class="best"></p>
+        <p class="subtitle">Press <kbd>R</kbd> to resurface again</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
