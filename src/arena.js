@@ -3,10 +3,10 @@ import { RENDER, RINK } from './config.js';
 import { roundedRectRingShape } from './rink.js';
 
 export function createLighting(scene) {
-  const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x3a4250, 0.5);
+  const hemi = new THREE.HemisphereLight(0xe0efff, 0x92b6d2, 0.84);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff6ea, 0.9);
+  const sun = new THREE.DirectionalLight(0xfff6ea, 0.84);
   sun.position.set(6, 22, 5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(RENDER.shadowMapSize, RENDER.shadowMapSize);

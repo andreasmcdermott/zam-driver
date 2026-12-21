@@ -274,7 +274,8 @@ diffuseColor *= mix( iceUsed, iceClean, iceMask.r );`,
           '#include <opaque_fragment>',
           `float iceFacing = saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
 float iceFresnel = iceMirrorAmount.z + ( 1.0 - iceMirrorAmount.z ) * pow( 1.0 - iceFacing, 3.0 );
-float iceMirrorMix = iceMask.r * mix( iceMirrorAmount.x, iceMirrorAmount.y, iceMask.g ) * iceFresnel;
+float iceReflectivity = mix( iceMirrorAmount.x, iceMirrorAmount.y, iceMask.g );
+float iceMirrorMix = mix( 0.115, iceReflectivity, iceMask.r ) * iceFresnel;
 outgoingLight = mix( outgoingLight, texture2DProj( iceMirror, vIceMirror ).rgb, iceMirrorMix );
 #include <opaque_fragment>`,
         );
@@ -325,6 +326,13 @@ function buildIceCanvases() {
   canvasRoundedRect(ctx, 0, 0, w, h, RINK.cornerRadius * S);
   ctx.clip();
   drawMarkings(ctx, S, px, pz, h);
+  // Soft ambient shadow where the ice meets the boards.
+  for (let i = 1; i <= 8; i++) {
+    canvasRoundedRect(ctx, 0, 0, w, h, RINK.cornerRadius * S);
+    ctx.lineWidth = i * 0.18 * S;
+    ctx.strokeStyle = 'rgba(21, 57, 91, 0.047)';
+    ctx.stroke();
+  }
   ctx.restore();
 
   const usedCanvas = document.createElement('canvas');
@@ -335,6 +343,57 @@ function buildIceCanvases() {
   drawUsedLayer(uctx, w, h, S, rand);
 
   return { cleanCanvas, usedCanvas };
+}
+
+// Paint the club crest into both ice textures so skate wear and water affect it equally.
+function drawCenterCrest(ctx, S, x, y) {
+  const navy = '#123665';
+  const teal = '#119bad';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(S, S);
+  const disc = (radius, color) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  disc(4.08, navy);
+  disc(3.96, ICE.cleanBaseColor);
+  disc(3.85, navy);
+  disc(2.94, teal);
+  disc(2.82, ICE.cleanBaseColor);
+
+  ctx.fillStyle = '#f7fbff';
+  ctx.font = 'bold 0.6px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [name, side] of [['NORTHSTAR', 1], ['ICE ARENA', -1]]) {
+    [...name].forEach((letter, i) => {
+      ctx.save();
+      ctx.rotate(side * (i - (name.length - 1) / 2) * 0.22);
+      ctx.fillText(letter, 0, -side * 3.38);
+      ctx.restore();
+    });
+  }
+  for (let i = 0; i < 8; i++) {
+    const reach = i % 2 ? 1.84 : 2.71;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0.4 * s, -0.94);
+      ctx.lineTo(0, -reach);
+      ctx.fillStyle = s < 0 ? navy : teal;
+      ctx.fill();
+    }
+    if (i === 2 || i === 6) {
+      ctx.fillStyle = '#ffb836';
+      ctx.fillRect(-0.18, -3.57, 0.36, 0.36);
+    }
+    ctx.rotate(Math.PI / 4);
+  }
+  disc(0.27, ICE.cleanBaseColor);
+  ctx.restore();
 }
 
 function drawMarkings(ctx, S, px, pz, h) {
@@ -381,15 +440,39 @@ function drawMarkings(ctx, S, px, pz, h) {
   vLine(-RINK.goalLineX, 0.05, RED);
   vLine(RINK.goalLineX, 0.05, RED);
 
+  // Officials' crease at the scorer's table.
+  ctx.beginPath();
+  ctx.arc(px(0), pz(-HZ), 3 * S, 0, Math.PI);
+  ctx.strokeStyle = RED;
+  ctx.lineWidth = thin;
+  ctx.stroke();
+  drawCenterCrest(ctx, S, px(0), pz(0));
   circle(0, 0, RINK.faceoffRadius, BLUE, thin);
   dot(0, 0, 0.15, BLUE);
 
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = thin;
+      ctx.beginPath();
+      ctx.moveTo(px(sx * RINK.goalLineX), pz(sz * 3.35));
+      ctx.lineTo(px(sx * HX), pz(sz * 4.27));
+      ctx.stroke();
+
       const cx = sx * RINK.endFaceoffX;
       const cz = sz * RINK.faceoffZ;
       circle(cx, cz, RINK.faceoffRadius, RED, thin);
       dot(cx, cz, 0.305, RED);
+      // Four L-shaped guides for the players facing off.
+      for (const dx of [-1, 1]) {
+        for (const dz of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(px(cx + dx * 1.67), pz(cz + dz * 0.23));
+          ctx.lineTo(px(cx + dx * 0.61), pz(cz + dz * 0.23));
+          ctx.lineTo(px(cx + dx * 0.61), pz(cz + dz * 1.12));
+          ctx.stroke();
+        }
+      }
       ctx.fillStyle = RED;
       for (const hx of [-0.85, 0.85]) {
         for (const hz of [-1, 1]) {
@@ -403,7 +486,7 @@ function drawMarkings(ctx, S, px, pz, h) {
 }
 
 function drawUsedLayer(ctx, w, h, S, rand) {
-  ctx.fillStyle = 'rgba(226,232,238,0.38)';
+  ctx.fillStyle = 'rgba(220,232,242,0.28)';
   ctx.fillRect(0, 0, w, h);
 
   for (let i = 0; i < 520; i++) {

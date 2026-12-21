@@ -1,9 +1,14 @@
+import itertools
 import math
+import sys
 from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lettering import lettering
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public" / "models" / "zamboni.glb"
@@ -20,6 +25,7 @@ scene = bpy.context.scene
 
 def material(name, color, rough=0.55, metal=0.0, emit=None, strength=0.0):
     m = bpy.data.materials.new(name)
+    m.diffuse_color = (*color, 1)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*color, 1)
@@ -31,20 +37,24 @@ def material(name, color, rough=0.55, metal=0.0, emit=None, strength=0.0):
     return m
 
 
-BLUE = material("Blue", (0.05, 0.22, 0.62))
-WHITE = material("White", (0.92, 0.94, 0.96))
-DARK = material("DarkGrey", (0.12, 0.13, 0.14), 0.7)
-BLACK = material("Black", (0.02, 0.02, 0.02), 0.9)
-GREY = material("Grey", (0.55, 0.57, 0.6), 0.4, 0.6)
-TOWEL = material("Towel", (0.35, 0.35, 0.33), 0.95)
-ORANGE = material("BeaconOrange", (1.0, 0.35, 0.02), 0.3, 0, (1.0, 0.35, 0.02), 4.0)
-LAMP = material("Headlight", (1.0, 0.95, 0.75), 0.2, 0, (1.0, 0.92, 0.7), 3.0)
-RED = material("TailLight", (0.8, 0.02, 0.02), 0.3, 0, (0.8, 0.02, 0.02), 1.5)
-MATS = [BLUE, WHITE, DARK, BLACK, GREY, TOWEL, LAMP, RED, ORANGE]
-I = dict(zip(["Blue", "White", "DarkGrey", "Black", "Grey", "Towel", "Headlight", "Red"], range(8)))
-I["BeaconOrange"] = 8
-MATS.append(material("Bristle", (0.9, 0.62, 0.08), 0.95))
-I["Bristle"] = 9
+# Linear paint values. Keep the slot names shared across moving parts.
+MATS = [
+    material("Blue", (0.018, 0.145, 0.41), 0.26, 0.22),
+    material("Navy", (0.009, 0.036, 0.095), 0.32, 0.18),
+    material("White", (0.88, 0.945, 0.98), 0.29, 0.12),
+    material("Aqua", (0.015, 0.70, 0.72), 0.3, 0.14),
+    material("Rubber", (0.012, 0.018, 0.026), 0.88),
+    material("Vinyl", (0.044, 0.064, 0.092), 0.56),
+    material("Steel", (0.28, 0.36, 0.44), 0.32, 0.65),
+    material("Chrome", (0.73, 0.83, 0.91), 0.22, 0.72),
+    material("Towel", (0.37, 0.47, 0.55), 0.95),
+    material("Gold", (1, 0.41, 0.015), 0.45),
+    material("BeaconOrange", (1, 0.145, 0.002), 0.24, 0, (1, 0.125, 0.003), 1.6),
+    material("Headlight", (0.95, 0.99, 1), 0.2, 0, (0.82, 0.94, 1), 3),
+    material("TailLight", (0.84, 0.008, 0.01), 0.28, 0, (1, 0.006, 0.002), 1.2),
+    material("Instrument", (0.06, 0.93, 0.85), 0.3, 0, (0.05, 0.92, 0.82), 1.3),
+]
+I = {m.name: i for i, m in enumerate(MATS)}
 
 
 def link(obj):
@@ -65,8 +75,12 @@ def finish(bm, name, mats):
 def bevel(bm, verts, offset, mi):
     if offset <= 0:
         return
-    edges = list({e for v in verts for e in v.link_edges})
-    res = bmesh.ops.bevel(bm, geom=edges, offset=offset, segments=2, affect="EDGES")
+    edges = list(dict.fromkeys(e for v in verts for e in v.link_edges))
+    for face in {f for edge in edges for f in edge.link_faces}:
+        face.normal_update()
+    for v in verts:
+        v.normal_update()
+    res = bmesh.ops.bevel(bm, geom=edges + list(verts), offset=offset, profile=0.5, segments=2, affect="EDGES")
     for f in res["faces"]:
         f.material_index = mi
 
@@ -100,163 +114,324 @@ def prism(bm, mat, profile, x0, x1, bv=0.05):
 
 
 def cyl(bm, mat, center, radius, depth, axis="Z", seg=16, bv=0.0, radius2=None):
-    rot = {"Z": Matrix.Identity(4),
-           "X": Matrix.Rotation(math.radians(90), 4, "Y"),
-           "Y": Matrix.Rotation(math.radians(90), 4, "X")}[axis]
+    rot = {
+        "Z": Matrix.Identity(4),
+        "X": Matrix.Rotation(math.radians(90), 4, "Y"),
+        "Y": Matrix.Rotation(math.radians(90), 4, "X"),
+    }[axis]
     verts = bmesh.ops.create_cone(
-        bm, cap_ends=True, segments=seg, radius1=radius,
-        radius2=radius if radius2 is None else radius2, depth=depth,
-        matrix=Matrix.Translation(center) @ rot)["verts"]
+        bm,
+        cap_ends=True,
+        segments=seg,
+        radius1=radius,
+        radius2=radius if radius2 is None else radius2,
+        depth=depth,
+        matrix=Matrix.Translation(center) @ rot,
+    )["verts"]
     paint(verts, I[mat])
     bevel(bm, verts, bv, I[mat])
 
 
+def rod(bm, mat, a, b, r, seg=10):
+    d = Vector(b) - Vector(a)
+    q = d.to_track_quat("Z", "Y")
+    verts = bmesh.ops.create_cone(
+        bm,
+        cap_ends=True,
+        segments=seg,
+        radius1=r,
+        radius2=r,
+        depth=d.length,
+        matrix=Matrix.Translation(Vector(a) + d / 2) @ q.to_matrix().to_4x4(),
+    )["verts"]
+    paint(verts, I[mat])
+
+
+def label(bm, mat, *args):
+    for tri in lettering(*args):
+        bm.faces.new([bm.verts.new(v) for v in tri]).material_index = I[mat]
+
+
+def ring(bm, mat, center, radius, tube, axis="Z", segments=48, sides=8):
+    rows = []
+    for i in range(segments):
+        a = math.tau * i / segments
+        row = []
+        for j in range(sides):
+            b = math.tau * j / sides
+            rr = radius + tube * math.cos(b)
+            x, y, z = rr * math.cos(a), rr * math.sin(a), tube * math.sin(b)
+            row.append(bm.verts.new(Vector(center) + Vector((z, x, y) if axis == "X" else (x, y, z))))
+        rows.append(row)
+    for i in range(segments):
+        for j in range(sides):
+            f = bm.faces.new((rows[i - 1][j - 1], rows[i][j - 1], rows[i][j], rows[i - 1][j]))
+            f.material_index = I[mat]
+            f.smooth = True
+
+
 body = bmesh.new()
-HW = 0.82
-
-prism(body, "Blue", [(-0.4, 0.5), (1.95, 0.5), (1.95, 1.1), (1.2, 1.5), (-0.4, 1.5)], -HW, HW, 0.06)
-for sx in (-1, 1):
-    x0, x1 = (HW - 0.005, HW + 0.012) if sx > 0 else (-HW - 0.012, -HW + 0.005)
-    prism(body, "White", [(-0.35, 0.88), (1.93, 0.88), (1.93, 1.03), (1.4, 1.03), (-0.35, 1.03)], x0, x1, 0.0)
-box(body, "DarkGrey", -0.4, 0.4, 0.2, 0.7, 1.5, 1.56, 0.02)
-box(body, "Grey", -0.35, 0.35, 0.3, 0.6, 1.56, 1.6, 0.02)
-box(body, "Black", -0.85, 0.85, 1.9, 2.0, 0.38, 0.58, 0.04)
-box(body, "DarkGrey", -0.8, 0.8, -1.65, 1.9, 0.32, 0.5, 0.03)
-
-box(body, "Blue", -0.7, 0.05, -1.65, -0.4, 0.5, 0.95, 0.05)
-box(body, "Blue", 0.05, 0.95, -1.65, -0.4, 0.5, 0.7, 0.04)
-box(body, "White", -0.7, 0.05, -1.66, -0.41, 0.72, 0.84, 0.0)
-for sx in (-1, 1):
-    xa, xb = sorted((sx * 0.71, sx * 1.05))
-    box(body, "Blue", xa, xb, -1.37, -0.43, 0.93, 0.99, 0.02)
-    box(body, "Blue", xa, xb, 0.73, 1.67, 0.93, 0.99, 0.02)
-    box(body, "Blue", xa, xb, 0.73, 1.67, 0.93, 0.99, 0.02)
-
-box(body, "DarkGrey", -0.72, -0.18, -1.45, -0.95, 0.95, 1.3, 0.06)
-box(body, "DarkGrey", -0.72, -0.18, -1.52, -1.4, 1.3, 1.95, 0.06)
-box(body, "Black", -0.52, -0.38, -1.5, -1.38, 1.9, 2.05, 0.03)
-box(body, "DarkGrey", -0.72, 0.05, -1.65, -1.62, 0.95, 1.6, 0.0)
-
-box(body, "DarkGrey", -0.75, -0.15, -0.62, -0.4, 1.0, 1.4, 0.05)
-box(body, "Black", -0.7, -0.2, -0.62, -0.58, 1.4, 1.45, 0.01)
-box(body, "Grey", -0.2, -0.12, -0.7, -0.62, 1.15, 1.42, 0.02)
-cyl(body, "Red", Vector((-0.17, -0.7, 1.45)), 0.03, 0.06, "Z", 8)
-cyl(body, "Grey", Vector((-0.45, -0.57, 1.34)), 0.04, 0.12, "Y", 8)
-
-cyl(body, "Black", Vector((0.55, 0.0, 1.76)), 0.025, 0.5, "Z", 8)
-cyl(body, "DarkGrey", Vector((0.55, 0.0, 1.53)), 0.1, 0.06, "Z", 12)
-
-for sx in (-1, 1):
-    cyl(body, "Headlight", Vector((sx * 0.5, 1.97, 0.85)), 0.13, 0.08, "Y", 12, 0.0)
-    box(body, "Red", sx * 0.7 - 0.07, sx * 0.7 + 0.07, -1.66, -1.62, 0.65, 0.75, 0.0)
-
-box(body, "DarkGrey", -1.0, 1.0, -1.95, -1.55, 0.0, 0.35, 0.04)
-box(body, "Black", -0.9, 0.9, -1.85, -1.6, 0.35, 0.62, 0.04)
-box(body, "Grey", -0.95, 0.95, -1.84, -1.68, 0.35, 0.4, 0.0)
-for sx in (-1, 1):
-    box(body, "Grey", sx * 0.55 - 0.04, sx * 0.55 + 0.04, -1.9, -1.5, 0.44, 0.52, 0.02)
-    box(body, "DarkGrey", sx * 0.55 - 0.05, sx * 0.55 + 0.05, -1.62, -1.55, 0.35, 0.6, 0.02)
-box(body, "Towel", -1.0, 1.0, -2.0, -1.95, 0.0, 0.18, 0.012)
-
-body_obj = finish(body, "Body", MATS)
-body_obj.data.transform(Matrix.Translation((0, SHIFT_Y, 0)))
 
 
-def wheel(name, x, y):
-    bm = bmesh.new()
-    cyl(bm, "Black", Vector((0, 0, 0)), WHEEL_R, WHEEL_W, "X", 16, 0.05)
-    cyl(bm, "Grey", Vector((0, 0, 0)), 0.2, WHEEL_W + 0.03, "X", 10)
-    o = finish(bm, name, MATS)
-    o.location = (x, y + SHIFT_Y, WHEEL_R)
-    return o
+def panel(mat, x0, x1, y0, y1, z0, z1, bv=0.015):
+    box(body, mat, min(x0, x1), max(x0, x1), y0, y1, z0, z1, bv)
 
 
-wheel("Wheel_FL", -WHEEL_X, WHEEL_Y_FRONT)
-wheel("Wheel_FR", WHEEL_X, WHEEL_Y_FRONT)
-wheel("Wheel_RL", -WHEEL_X, WHEEL_Y_REAR)
-wheel("Wheel_RR", WHEEL_X, WHEEL_Y_REAR)
+# Chassis and separate tipping snow tank with an overhanging, sloped lid.
+panel("Rubber", -0.71, 0.71, -1.63, 1.92, 0.28, 0.55, 0.05)
+panel("Navy", -0.695, 0.695, -1.64, 1.94, 0.49, 0.97, 0.065)
+panel("Blue", -0.92, 0.92, -0.415, 1.95, 0.945, 1.05, 0.04)
+prism(body, "White", [(-0.39, 1.048), (1.94, 1.048), (1.94, 1.23), (1.34, 1.59), (-0.39, 1.59)], -0.87, 0.87, 0.065)
+panel("Navy", -0.884, 0.884, -0.41, 1.365, 1.555, 1.603, 0.018)
+panel("Blue", -0.895, 0.895, -0.425, 1.38, 1.595, 1.675, 0.035)
+for s in (-1, 1):
+    # Enamel tank graphics, guard rails, hinge pins and fenders.
+    for mat, lo, hi, length in (("Blue", 1.10, 1.19, 1.85), ("Aqua", 1.21, 1.24, 1.79)):
+        prism(
+            body, mat, [(-0.3, lo), (length, lo), (length - 0.055, hi), (-0.3, hi)], *sorted((s * 0.866, s * 0.872)), 0
+        )
+    label(body, "Navy", "NORTHSTAR", (s * 0.875, 0.48, 1.4), 1.28, 0.165, (0, s, 0))
+    for y in (-0.29, 1.245):
+        rod(body, "Steel", (0.793 * s, y, 1.65), (0.793 * s, y, 1.735), 0.021)
+        panel("Navy", s * 0.745, s * 0.84, y - 0.055, y + 0.055, 1.664, 1.69)
+    rod(body, "Chrome", (0.793 * s, -0.315, 1.734), (0.793 * s, 1.27, 1.734), 0.021)
+    for y in (WHEEL_Y_REAR, WHEEL_Y_FRONT):
+        prism(
+            body,
+            "Blue",
+            [
+                (y - 0.58, 0.76),
+                (y - 0.46, 0.929),
+                (y + 0.46, 0.929),
+                (y + 0.58, 0.76),
+                (y + 0.58, 0.86),
+                (y + 0.47, 1.008),
+                (y - 0.47, 1.008),
+                (y - 0.58, 0.86),
+            ],
+            *sorted((s * 0.66, s * 1.048)),
+            0.019,
+        )
+        panel("Aqua", s * 1.047, s * 1.053, y - 0.43, y + 0.43, 0.953, 0.973, 0)
+    panel("Blue", 0.66 * s, 0.883 * s, -0.33, 0.63, 0.37, 0.96, 0.04)
+    panel("Navy", s * 0.88, s * 0.89, -0.23, 0.52, 0.48, 0.84)
+    for i in range(6):
+        z = 0.505 + i * 0.054
+        panel("Steel", 0.889 * s, 0.91 * s, -0.18, 0.47, z, z + 0.018, 0.005)
+    cyl(body, "Chrome", (0.883 * s, 1.67, 1.125), 0.064, 0.062, "X", 16, 0.009)
+    panel("Rubber", 0.43 * s, 0.86 * s, 1.92, 1.981, 0.678, 0.906, 0.03)
+    for x in (0.54, 0.735):
+        cyl(body, "Chrome", (s * x, 1.986, 0.795), 0.091, 0.034, "Y", 20, 0.007)
+        cyl(body, "Headlight", (s * x, 2.004, 0.795), 0.073, 0.012, "Y", 20)
+# Compass rose on the sloping front face.
+center = Vector((0, 1.645, 1.414))
+slope = Vector((0, -1, 0.6)).normalized()
+for k in range(8):
+    a = math.tau * k / 8
+    size = 0.278 if k % 2 == 0 else 0.173
+    tip = center + size * (math.cos(a) * Vector((1, 0, 0)) + math.sin(a) * slope)
+    for sign, mat in ((-1, "Aqua"), (1, "Navy")):
+        b = a + sign * math.pi / 8
+        p = center + 0.082 * (math.cos(b) * Vector((1, 0, 0)) + math.sin(b) * slope)
+        body.faces.new([body.verts.new(v) for v in (center, p, tip)]).material_index = I[mat]
 
-TILT = math.radians(35)
-column_dir = Vector((0, -math.sin(TILT), math.cos(TILT)))
-column_base = Vector((-0.45, -0.57, 1.34))
-hub = column_base + column_dir * 0.4
+panel("Rubber", -0.985, 0.985, 1.876, 2.028, 0.325, 0.55, 0.055)
+panel("Steel", -0.405, 0.405, 1.927, 1.97, 0.604, 0.917)
+for i in range(5):
+    panel("Rubber", -0.365, 0.365, 1.967, 1.983, 0.63 + 0.057 * i, 0.66 + 0.057 * i, 0.005)
 
-col = bmesh.new()
-cyl(col, "Grey", column_base + column_dir * 0.2, 0.025, 0.4, "Z", 8)
-colm = bpy.data.meshes.new("SteeringColumn")
+# Recessed service cover, ribs, toggle latches and lifting handle.
+panel("Navy", -0.408, 0.408, 0.045, 0.972, 1.672, 1.696)
+panel("White", -0.385, 0.385, 0.07, 0.95, 1.692, 1.723)
+for x in (-0.29, -0.195, 0.195, 0.29):
+    panel("Chrome", x - 0.019, x + 0.019, 0.195, 0.815, 1.72, 1.745, 0.012)
+for x in (-0.11, 0.11):
+    panel("Steel", x - 0.018, x + 0.018, 0.41, 0.458, 1.72, 1.79)
+    panel("Steel", x - 0.036, x + 0.036, -0.007, 0.143, 1.698, 1.74)
+rod(body, "Rubber", (-0.13, 0.434, 1.787), (0.13, 0.434, 1.787), 0.02)
+label(body, "White", "07", (-0.605, -0.088, 1.677), 0.195, 0.24, (1, 0, 0), (0, 1, 0))
+
+# Operator platform, upholstered bucket seat and water tank on the right.
+panel("Steel", -0.81, 0.81, -1.673, -0.42, 0.91, 1.014)
+panel("Rubber", -0.765, 0.75, -1.625, -0.44, 1.01, 1.035)
+panel("Blue", -0.73, -0.13, -1.58, -0.966, 1.02, 1.175, 0.048)
+panel("Vinyl", -0.745, -0.115, -1.59, -0.935, 1.165, 1.32, 0.07)
+prism(body, "Rubber", [(-1.65, 1.26), (-1.50, 1.26), (-1.515, 1.88), (-1.69, 1.88)], -0.728, -0.132, 0.069)
+panel("Vinyl", -0.649, -0.211, -1.539, -1.445, 1.338, 1.83, 0.04)
+for z in (1.44, 1.55, 1.66, 1.77):
+    panel("Vinyl", -0.647, -0.213, -1.49, -1.433, z, z + 0.085, 0.027)
+panel("Vinyl", -0.65, -0.21, -1.695, -1.638, 1.34, 1.79, 0.027)
+label(body, "White", "07", (-0.43, -1.698, 1.566), 0.285, 0.262)
+panel("White", 0.067, 0.82, -1.618, -0.417, 1.018, 1.345, 0.065)
+panel("Blue", 0.054, 0.838, -1.637, -0.415, 1.315, 1.397, 0.033)
+cyl(body, "Chrome", (0.49, -1.281, 1.403), 0.135, 0.044, "Z", 24, 0.009)
+cyl(body, "Rubber", (0.49, -1.281, 1.446), 0.107, 0.065, "Z", 24, 0.01)
+panel("Steel", 0.404, 0.576, -1.298, -1.264, 1.47, 1.505)
+for y in (-1.46, -0.587):
+    rod(body, "Chrome", (0.766, y, 1.38), (0.766, y, 1.594), 0.026)
+rod(body, "Chrome", (0.766, -1.486, 1.594), (0.766, -0.561, 1.594), 0.026)
+
+for z, x in ((0.43, -0.998), (0.702, -0.955)):
+    panel("Steel", -x, 0.86, -0.306, 0.245, z, z + 0.046)
+    for j in range(6):
+        y = -0.269 + 0.088 * j
+        panel("Rubber", -x - 0.01, 0.88, y, y + 0.044, z + 0.045, z + 0.055, 0)
+
+# Instrument binnacle. The dial faces tilt towards the driver's eye.
+TILT = math.radians(49)
+normal = Vector((0, -math.sin(TILT), math.cos(TILT)))
+up = Vector((0, math.cos(TILT), math.sin(TILT)))
+right = Vector((1, 0, 0))
+column = Vector((-0.43, -0.547, 1.462))
+hub = column + normal * 0.355
+prism(body, "Vinyl", [(-0.76, 1.145), (-0.387, 1.145), (-0.387, 1.717), (-0.688, 1.371)], -0.766, 0.105, 0.023)
+rod(body, "Rubber", column - normal * 0.04, hub, 0.041, 16)
+rod(body, "Steel", column + normal * 0.237, hub, 0.047, 16)
+for x, r in ((-0.627, 0.084), (-0.43, 0.105), (-0.232, 0.084)):
+    c = Vector((x, -0.487, 1.602))
+    rod(body, "Chrome", c - normal * 0.035, c + normal * 0.012, r, 28)
+    rod(body, "Rubber", c + normal * 0.01, c + normal * 0.016, r * 0.86, 28)
+    for i in range(11):
+        a = math.radians(-128 + 25.6 * i)
+        d = (up * math.cos(a) + right * math.sin(a)) * r
+        p = c + normal * 0.018
+        rod(body, "Instrument" if i < 9 else "TailLight", p + d * 0.58, p + d * 0.76, 0.003, 5)
+    rod(body, "Gold", p, p + (up + right * x * 2) * r * 0.45, 0.004, 6)
+for i, mat in enumerate(("Instrument", "Gold", "TailLight")):
+    p = Vector((-0.051, -0.56, 1.52)) + up * 0.071 * i
+    rod(body, "Rubber", p - normal * 0.04, p + normal * 0.02, 0.031)
+    rod(body, mat, p + normal * 0.02, p + normal * 0.027, 0.021)
+panel("Navy", 0.122, 0.367, -0.986, -0.458, 1.394, 1.449)
+for i in range(3):
+    x = 0.17 + 0.073 * i
+    panel("Rubber", x - 0.024, x + 0.024, -0.936, -0.52, 1.444, 1.46)
+    p = (x, -0.775 + 0.065 * i, 1.665)
+    rod(body, "Chrome", (x, -0.726, 1.45), p, 0.012)
+    cyl(body, ("TailLight", "Gold", "Rubber")[i], p, 0.032, 0.079, "Z", 12, 0.012)
+
+# Rear lamps, lift cylinders, feed hoses, conditioner housing and dragging towel.
+panel("Blue", -0.873, 0.873, -1.7, -1.566, 0.5, 0.947, 0.045)
+panel("Navy", -0.456, 0.456, -1.726, -1.69, 0.698, 0.895)
+label(body, "White", "NORTHSTAR", (0, -1.729, 0.797), 0.745, 0.104)
+for s in (-1, 1):
+    panel("Rubber", s * 0.526, s * 0.804, -1.736, -1.684, 0.687, 0.907)
+    for x, mat in ((0.605, "TailLight"), (0.733, "BeaconOrange")):
+        cyl(body, mat, (s * x, -1.742, 0.795), 0.054, 0.03, "Y", 16, 0.007)
+    rod(body, "Chrome", (s * 0.69, -1.93, 0.294), (s * 0.47, -1.705, 0.705), 0.039)
+    rod(body, "Steel", (s * 0.69, -1.93, 0.294), (s * 0.56, -1.805, 0.538), 0.067)
+    path = [
+        (s * 0.26, -1.687, 0.591),
+        (s * 0.26, -1.88, 0.60),
+        (s * 0.29, -1.991, 0.528),
+        (s * 0.33, -2.002, 0.406),
+        (s * 0.36, -1.905, 0.29),
+    ]
+    for a, b in itertools.pairwise(path):
+        rod(body, "Rubber", a, b, 0.029)
+    panel("Steel", s * 0.814, s * 0.974, -1.968, -1.637, 0.254, 0.361)
+panel("Navy", -1, 1, -1.995, -1.534, 0.05, 0.302, 0.045)
+panel("Steel", -0.968, 0.968, -2.011, -1.933, 0.112, 0.246)
+panel("Towel", -0.995, 0.995, -2.073, -1.932, 0.002, 0.119, 0.025)
+for i in range(-6, 7):
+    x = i * 0.146
+    cyl(body, "Chrome", (x, -2.02, 0.188), 0.019, 0.036, "Y", 6)
+    panel("Gold", x - 0.047, x + 0.047, -1.966, -1.844, 0.301, 0.31, 0)
+
+# Mast and stacked warning lens.
+BX, BY = 0.663, -0.045
+for mat, r, z, h in (
+    ("Navy", 0.099, 1.694, 0.067),
+    ("Steel", 0.057, 1.756, 0.108),
+    ("Rubber", 0.022, 1.926, 0.326),
+    ("Rubber", 0.11, 2.074, 0.057),
+    ("Chrome", 0.098, 2.107, 0.014),
+    ("Rubber", 0.088, 2.271, 0.024),
+):
+    cyl(body, mat, (BX, BY, z), r, h, "Z", 24, 0.005)
+beacon = bmesh.new()
+cyl(beacon, "BeaconOrange", (0, 0, 0), 0.095, 0.15, "Z", 32, 0.009, 0.084)
+for z in (-0.045, 0, 0.045):
+    ring(beacon, "Gold", (0, 0, z), 0.091 - z * 0.074, 0.003, segments=24, sides=4)
+lens = finish(beacon, "Beacon", MATS)
+lens.location = (BX, BY + SHIFT_Y, 2.187)
+
 sw = bmesh.new()
-R, r, M, N = 0.19, 0.02, 20, 6
-ring = []
-for i in range(M):
-    a = 2 * math.pi * i / M
-    row = []
-    for j in range(N):
-        b = 2 * math.pi * j / N
-        rr = R + r * math.cos(b)
-        row.append(sw.verts.new((rr * math.cos(a), rr * math.sin(a), r * math.sin(b))))
-    ring.append(row)
-for i in range(M):
-    for j in range(N):
-        f = sw.faces.new((ring[i][j], ring[(i + 1) % M][j], ring[(i + 1) % M][(j + 1) % N], ring[i][(j + 1) % N]))
-        f.material_index = I["Black"]
-for ang in (0, 120, 240):
-    q = Matrix.Rotation(math.radians(ang), 4, "Z")
-    vs = bmesh.ops.create_cube(sw, size=1.0)["verts"]
-    for v in vs:
-        v.co = q @ Vector((v.co.x * 0.17 + 0.09, v.co.y * 0.03, v.co.z * 0.025))
-    paint(vs, I["Black"])
-cyl(sw, "Grey", Vector((0, 0, 0)), 0.045, 0.05, "Z", 10)
+ring(sw, "Rubber", (0, 0, 0), 0.19, 0.019)
+ring(sw, "Steel", (0, 0, -0.011), 0.19, 0.01)
+for angle in (14, 166, 270):
+    a = math.radians(angle)
+    d = Vector((math.cos(a), math.sin(a), 0))
+    rod(sw, "Vinyl", (0, 0, -0.016), d * 0.186, 0.021)
+    rod(sw, "Chrome", d * 0.035, d * 0.156 + Vector((0, 0, 0.014)), 0.007)
+for mat, r, z in (("Rubber", 0.061, 0), ("Chrome", 0.049, 0.023), ("Blue", 0.043, 0.03)):
+    cyl(sw, mat, (0, 0, z), r, 0.036 if z == 0 else 0.012, "Z", 28, 0.004)
+label(sw, "White", "N", (0, 0, 0.037), 0.035, 0.042, (1, 0, 0), (0, 1, 0))
+cyl(sw, "Gold", (0, 0.19, 0), 0.02, 0.022, "X", 16)
 swo = finish(sw, "SteeringWheel", MATS)
 swo.location = hub + Vector((0, SHIFT_Y, 0))
 swo.rotation_euler = (TILT, 0, 0)
-
-colo = finish(col, "SteeringColumn", MATS)
-colo.data.transform(Matrix.Translation((0, SHIFT_Y, 0)))
-body_obj.select_set(True)
-bpy.context.view_layer.objects.active = body_obj
-colo.select_set(True)
-bpy.ops.object.join()
-body_obj.name = "Body"
-
-bm = bmesh.new()
-cyl(bm, "BeaconOrange", Vector((0, 0, 0)), 0.11, 0.26, "Z", 12, 0.02)
-bcn = finish(bm, "Beacon", MATS)
-bcn.location = (0.55, 0.0 + SHIFT_Y, 2.15)
-
-BRUSH_AT = (-0.78, -0.3, 0.0)
-bm = bmesh.new()
-cyl(bm, "Bristle", Vector((0, 0, 0.09)), 0.3, 0.16, "Z", 10)
-for ang in range(0, 180, 45):
-    q = Matrix.Rotation(math.radians(ang), 4, "Z")
-    vs = bmesh.ops.create_cube(bm, size=1.0)["verts"]
-    for v in vs:
-        v.co = q @ Vector((v.co.x * 0.68, v.co.y * 0.05, v.co.z * 0.1 + 0.07))
-    paint(vs, I["Bristle"])
-cyl(bm, "Grey", Vector((0, 0, 0.21)), 0.1, 0.1, "Z", 10)
-finish(bm, "BoardBrush", MATS).location = BRUSH_AT
-
-bm = bmesh.new()
-box(bm, "DarkGrey", 0.0, 0.7, -0.04, 0.04, 0.24, 0.32, 0.01)
-box(bm, "DarkGrey", -0.05, 0.05, -0.05, 0.05, 0.2, 0.36, 0.01)
-finish(bm, "BoardBrushArm", MATS).location = BRUSH_AT
+body_obj = finish(body, "Body", MATS)
+body_obj.data.transform(Matrix.Translation((0, SHIFT_Y, 0)))
+# Keep controls and lamp aligned with the chassis during braking and cornering.
+swo.parent = body_obj
+lens.parent = body_obj
 
 
-def empty(name, loc):
-    e = bpy.data.objects.new(name, None)
-    e.location = loc
-    return link(e)
+def wheel(name, side, y):
+    bm = bmesh.new()
+    cyl(bm, "Rubber", (0, 0, 0), WHEEL_R - 0.01, WHEEL_W, "X", 36, 0.05)
+    for i in range(32):
+        a = math.tau * i / 32
+        vs = bmesh.ops.create_cube(bm, size=1)["verts"]
+        for v in vs:
+            # Keep the tread on the tire radius used to compute spin in-game.
+            t = a + (v.co.y + 0.5) * 0.126 + (v.co.x + 0.5) * 0.041
+            r = WHEEL_R - 0.013 + v.co.z * 0.026
+            v.co = (v.co.x * 0.266, r * math.sin(t), r * math.cos(t))
+        paint(vs, I["Rubber"])
+    ring(bm, "Vinyl", (side * 0.167, 0, 0), 0.333, 0.009, "X", 36, 5)
+    for mat, r, x in (
+        ("Steel", 0.262, 0.171),
+        ("Navy", 0.207, 0.186),
+        ("Chrome", 0.129, 0.205),
+        ("Blue", 0.073, 0.225),
+    ):
+        cyl(bm, mat, (side * x, 0, 0), r, 0.034, "X", 24, 0.007)
+    for i in range(8):
+        a = math.tau * i / 8
+        cyl(bm, "Steel", (side * 0.227, 0.099 * math.sin(a), 0.099 * math.cos(a)), 0.015, 0.025, "X", 6)
+    obj = finish(bm, name, MATS)
+    obj.location = (side * WHEEL_X, y + SHIFT_Y, WHEEL_R)
+    return obj
 
 
-empty("CameraMount", (-0.45, -1.2 + SHIFT_Y, 2.1))
-empty("Conditioner", (0.0, -1.75 + SHIFT_Y, 0.0))
+for side, suffix in ((-1, "L"), (1, "R")):
+    front = wheel("Wheel_F" + suffix, side, WHEEL_Y_FRONT)
+    rear = link(bpy.data.objects.new("Wheel_R" + suffix, front.data))
+    rear.location = (side * WHEEL_X, WHEEL_Y_REAR + SHIFT_Y, WHEEL_R)
 
-for o in scene.objects:
-    if o.type == "MESH":
-        for p in o.data.polygons:
-            p.use_smooth = False
+BRUSH_AT = (-0.75, -0.05, 0)
+brush = bmesh.new()
+for i in range(24):
+    a = math.tau * i / 24
+    d = Vector((math.cos(a), math.sin(a), 0))
+    rod(brush, "Gold", d * 0.24 + Vector((0, 0, 0.015)), d * 0.175 + Vector((0, 0, 0.164)), 0.032, 6)
+cyl(brush, "Rubber", (0, 0, 0.172), 0.217, 0.049, "Z", 24, 0.009)
+cyl(brush, "Steel", (0, 0, 0.227), 0.084, 0.081)
+finish(brush, "BoardBrush", MATS).location = BRUSH_AT
+arm = bmesh.new()
+box(arm, "Steel", -0.049, 0.7, -0.047, 0.047, 0.238, 0.314, 0.01)
+finish(arm, "BoardBrushArm", MATS).location = BRUSH_AT
+
+for name, loc in (("CameraMount", (-0.43, -1.36 + SHIFT_Y, 2.12)), ("Conditioner", (0, -1.75 + SHIFT_Y, 0))):
+    link(bpy.data.objects.new(name, None)).location = loc
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.export_scene.gltf(
-    filepath=str(OUT), export_format="GLB", export_yup=True,
-    export_apply=True, export_cameras=False, export_lights=False)
-print("exported", OUT)
+    filepath=str(OUT),
+    export_format="GLB",
+    export_yup=True,
+    export_apply=False,
+    export_cameras=False,
+    export_lights=False,
+)

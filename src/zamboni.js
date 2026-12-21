@@ -30,10 +30,36 @@ function findNode(root, name) {
   return found;
 }
 
+// The overhead lights cast a broad, soft shadow. Add the tighter contact
+// under the tires and conditioner in a single transparent draw call.
+function contactShadow() {
+  const size = 128;
+  const rgba = new Uint8Array(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) {
+    const x = Math.abs((((i % size) + 0.5) / size - 0.5) * 4);
+    const z = (0.5 - (Math.floor(i / size) + 0.5) / size) * 6;
+    const chassis = Math.max(0, 1 - Math.hypot(x / 1.64, z / 2.84));
+    const tire = Math.max(0, 1 - Math.hypot((x - 0.88) / 0.43, (Math.abs(z) - 1.05) / 0.58));
+    const towel = Math.max(0, 1 - Math.hypot(x / 1.4, (z - 2.1) / 0.46));
+    rgba[i * 4 + 3] = 255 * Math.min(0.9, 0.54 * chassis + 0.68 * tire + 0.58 * towel);
+  }
+  const map = new THREE.DataTexture(rgba, size, size);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 6),
+    new THREE.MeshBasicMaterial({ color: 0x07172e, map, transparent: true, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.003;
+  return shadow;
+}
+
 export class Zamboni {
   constructor() {
     this.root = new THREE.Group();
     this.root.name = 'ZamboniRoot';
+    this.root.add(contactShadow());
 
     this.x = 0;
     this.z = 0;
