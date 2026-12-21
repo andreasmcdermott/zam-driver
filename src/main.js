@@ -56,6 +56,8 @@ const menuCamera = new THREE.PerspectiveCamera(MENU_CAMERA.fov, window.innerWidt
 const settings = loadSettings();
 
 const ui = {
+  loading: document.getElementById('loading'),
+  loadingBar: document.getElementById('loading-bar'),
   pauseLevel: document.getElementById('pause-level'),
   fullscreen: document.getElementById('setting-fullscreen'),
   sound: document.getElementById('setting-sound'),
@@ -79,6 +81,7 @@ const ui = {
 
 const game = {
   phase: 'title',
+  loaded: false,
   paused: false,
   lowWaterWarned: false,
   crashed: false,
@@ -168,6 +171,7 @@ function enterPlay() {
 }
 
 function startGame() {
+  if (!game.loaded) return;
   restart();
   game.phase = 'ready';
   hud.setStarted();
@@ -409,6 +413,7 @@ function goalLabel() {
 function snapshot() {
   return {
     phase: game.phase,
+    loaded: game.loaded,
     running: game.phase === 'running',
     finished: game.phase === 'finished',
     coverage: ice.coverage,
@@ -505,9 +510,16 @@ function rebuildEnvironment() {
 async function loadModels() {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
+  const progress = [0, 0];
+  const track = (index) => (event) => {
+    if (!event.total) return;
+    progress[index] = event.loaded / event.total;
+    const fraction = (progress[0] + progress[1]) / 2;
+    ui.loadingBar.style.width = `${Math.round(fraction * 100)}%`;
+  };
   const [zRes, aRes] = await Promise.allSettled([
-    loader.loadAsync(base + MODELS.zamboni),
-    loader.loadAsync(base + MODELS.arena),
+    loader.loadAsync(base + MODELS.zamboni, track(0)),
+    loader.loadAsync(base + MODELS.arena, track(1)),
   ]);
 
   if (zRes.status === 'fulfilled') {
@@ -529,6 +541,14 @@ async function loadModels() {
     game.models.arena = 'fallback';
   }
   rebuildEnvironment();
+  renderer.compile(scene, menuCamera);
+}
+
+function revealGame() {
+  game.loaded = true;
+  ui.loadingBar.style.width = '100%';
+  ui.loading.classList.add('done');
+  setTimeout(() => ui.loading.remove(), 700);
 }
 
 window.__game = {
@@ -574,4 +594,6 @@ zamboni.gateOpen = true;
 ice.update(0, true);
 onResize();
 renderer.setAnimationLoop(frame);
-loadModels().catch((err) => console.warn('Model loading failed', err));
+loadModels()
+  .catch((err) => console.warn('Model loading failed', err))
+  .finally(() => requestAnimationFrame(revealGame));

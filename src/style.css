@@ -582,3 +582,34 @@ input:disabled {
     transition: none !important;
   }
 }
+
+#loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  transition: opacity 0.6s ease;
+}
+
+#loading.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-box {
+  width: min(360px, 80vw);
+  text-align: center;
+}
+
+.loading-title {
+  margin: 10px 0 22px;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.loading-text {
+  font-size: 13px;
+  color: var(--muted);
+}
