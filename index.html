@@ -16,9 +16,10 @@
         <div class="row"><span>Goal</span><span id="hud-goal"></span></div>
         <div class="row"><span>Time</span><span id="hud-time">0:00.0</span></div>
         <div class="row"><span>Efficiency</span><span id="hud-efficiency">100%</span></div>
+        <div class="row"><span>Water</span><span id="hud-water">100%</span></div>
       </div>
 
-      <div class="panel minimap-panel">
+      <div id="hud-minimap-panel" class="panel minimap-panel">
         <canvas id="hud-minimap"></canvas>
       </div>
 
@@ -28,30 +29,90 @@
         <div id="hud-brush" class="conditioner idle">Board brush in</div>
       </div>
 
-      <div class="hints">W/S drive · A/D steer · Space brake · E conditioner · Q board brush · V look ahead · hold mouse button to stand · H hud · M mute · R restart · L levels</div>
       <div id="hud-look-hint" class="look-hint hidden">Click to look around with the mouse</div>
       <div id="hud-toast" class="toast"></div>
     </div>
 
-    <div id="title" class="overlay">
-      <div class="card">
-        <h1>Fresh Sheet</h1>
-        <p class="subtitle">Resurface the rink. Take your time — or don't.</p>
-        <ul class="controls">
-          <li><kbd>W</kbd><kbd>S</kbd> drive / reverse</li>
-          <li><kbd>A</kbd><kbd>D</kbd> steer</li>
-          <li><kbd>Space</kbd> brake</li>
-          <li><kbd>E</kbd> raise / lower conditioner</li>
-          <li><kbd>Q</kbd> extend / retract board brush (cleans the edge along the boards)</li>
-          <li><kbd>Mouse</kbd> look around &nbsp; <kbd>V</kbd> look ahead</li>
-          <li><kbd>Hold mouse button</kbd> stand up and lean toward where you look</li>
-          <li><kbd>H</kbd> hide HUD</li>
-          <li><kbd>M</kbd> mute &nbsp; <kbd>R</kbd> restart &nbsp; <kbd>L</kbd> levels</li>
-        </ul>
-        <div id="level-select" class="levels"></div>
-        <p id="title-best" class="best"></p>
-        <button id="start-button" type="button">Click to start</button>
-      </div>
+    <div id="menu" class="overlay menu">
+      <section data-view="main" class="main-menu">
+        <header class="brand">
+          <div class="eyebrow">Northstar Arena · Ice crew</div>
+          <h1>Fresh Sheet</h1>
+          <p class="tagline">Lay down a clean sheet of ice. Tight lines, no puddles, out the gate.</p>
+        </header>
+        <div class="main-columns">
+          <nav class="menu-list">
+            <button type="button" class="primary" data-action="start">New game</button>
+            <button type="button" data-action="help">How to play</button>
+            <button type="button" data-action="settings">Settings</button>
+          </nav>
+          <div class="difficulty">
+            <div class="label">Difficulty</div>
+            <div id="level-select" class="levels"></div>
+            <p id="title-best" class="best"></p>
+          </div>
+        </div>
+      </section>
+
+      <section data-view="pause" class="card" hidden>
+        <div class="eyebrow">Paused</div>
+        <h2 id="pause-level"></h2>
+        <nav class="menu-list centered">
+          <button type="button" class="primary" data-action="resume">Resume</button>
+          <button type="button" data-action="restart">Restart run</button>
+          <button type="button" data-action="help">How to play</button>
+          <button type="button" data-action="settings">Settings</button>
+          <button type="button" data-action="quit">Quit to menu</button>
+        </nav>
+      </section>
+
+      <section data-view="help" class="card wide" hidden>
+        <h2>How to play</h2>
+        <div class="help-columns">
+          <div>
+            <div class="label">Controls</div>
+            <ul class="controls">
+              <li><kbd>W</kbd><kbd>S</kbd> drive / reverse</li>
+              <li><kbd>A</kbd><kbd>D</kbd> steer</li>
+              <li><kbd>Space</kbd> brake</li>
+              <li><kbd>E</kbd> raise / lower the conditioner</li>
+              <li><kbd>Q</kbd> board brush out / in</li>
+              <li><kbd>Mouse</kbd> look around</li>
+              <li><kbd>Hold mouse button</kbd> stand up and lean</li>
+              <li><kbd>V</kbd> look ahead</li>
+              <li><kbd>Esc</kbd><kbd>P</kbd> pause</li>
+              <li><kbd>R</kbd> restart &nbsp; <kbd>H</kbd> hide HUD &nbsp; <kbd>M</kbd> mute</li>
+            </ul>
+          </div>
+          <div>
+            <div class="label">The job</div>
+            <ol class="rules">
+              <li>Drive out of the tunnel. The gate closes behind you and the clock starts.</li>
+              <li>Lower the conditioner and cover the ice until you reach the coverage goal with no large patch left.</li>
+              <li>The board brush cleans the strip right against the boards.</li>
+              <li>The tank is limited. Going over ice you already did wastes water, and an empty tank ends the run.</li>
+              <li>Brushing the boards leaves marks. Hitting them hard and straight ends the run.</li>
+              <li>When the goal is reached the gate opens. Drive out to finish.</li>
+            </ol>
+          </div>
+        </div>
+        <button type="button" class="secondary" data-action="back">Back</button>
+      </section>
+
+      <section data-view="settings" class="card" hidden>
+        <h2>Settings</h2>
+        <div class="settings-grid">
+          <label for="setting-fullscreen">Full screen</label>
+          <input id="setting-fullscreen" type="checkbox" class="switch" />
+          <label for="setting-sound">Sound</label>
+          <input id="setting-sound" type="checkbox" class="switch" />
+          <label for="setting-volume">Volume</label>
+          <input id="setting-volume" type="range" min="0" max="100" step="1" />
+          <label for="setting-sensitivity">Mouse sensitivity</label>
+          <input id="setting-sensitivity" type="range" min="30" max="250" step="5" />
+        </div>
+        <button type="button" class="secondary" data-action="back">Back</button>
+      </section>
     </div>
 
     <div id="results" class="overlay hidden">
@@ -68,7 +129,7 @@
         <div class="results-actions">
           <button id="results-continue" type="button">Keep going <kbd>K</kbd></button>
           <button id="results-restart" type="button" class="secondary">Again <kbd>R</kbd></button>
-          <button id="results-levels" type="button" class="secondary">Levels <kbd>L</kbd></button>
+          <button id="results-levels" type="button" class="secondary">Menu</button>
         </div>
       </div>
     </div>

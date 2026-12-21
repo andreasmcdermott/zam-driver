@@ -296,7 +296,8 @@ for (x, r), gauge in zip(((-0.627, 0.084), (-0.43, 0.105), (-0.232, 0.084)), ("W
         a = math.radians(-128 + 25.6 * i)
         d = (up * math.cos(a) + right * math.sin(a)) * r
         p = c + normal * 0.018
-        rod(body, "Instrument" if i < 9 else "TailLight", p + d * 0.58, p + d * 0.76, 0.003, 5)
+        warn = i < 2 if gauge == "Water" else i >= 9
+        rod(body, "TailLight" if warn else "Instrument", p + d * 0.58, p + d * 0.76, 0.003, 5)
     label(body, "Instrument", {"Water": "WATER", "Speed": "KM/H", "Snow": "SNOW"}[gauge], c + normal * 0.0175 - up * r * 0.42, r * 0.62, r * 0.17, right, up)
     needle = bmesh.new()
     rod(needle, "Gold", (0, -r * 0.12, 0), (0, r * 0.72, 0), 0.004, 6)

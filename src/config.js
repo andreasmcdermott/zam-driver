@@ -42,12 +42,13 @@ export const GOAL = {
   parTimeSeconds: 210,
   starThresholds: [0.45, 0.6, 0.72, 0.84],
   levelKey: 'zamboni.level',
+  lowWaterWarning: 0.15,
 };
 
 export const LEVELS = [
-  { id: 'rec', name: 'Rec league', coverage: 0.98, largestPatchAllowed: 0.5, bestKey: 'zamboni.best.v1.rec' },
-  { id: 'pro', name: 'Pro', coverage: 0.99, largestPatchAllowed: 0.4, bestKey: 'zamboni.best.v1' },
-  { id: 'playoff', name: 'Playoff ice', coverage: 0.995, largestPatchAllowed: 0.3, bestKey: 'zamboni.best.v1.playoff' },
+  { id: 'rec', name: 'Rec league', coverage: 0.98, largestPatchAllowed: 0.5, tankRinkAreas: 2, minimap: true, bestKey: 'zamboni.best.v1.rec' },
+  { id: 'pro', name: 'Pro', coverage: 0.99, largestPatchAllowed: 0.4, tankRinkAreas: 1.5, minimap: false, bestKey: 'zamboni.best.v1' },
+  { id: 'playoff', name: 'Playoff ice', coverage: 0.995, largestPatchAllowed: 0.3, tankRinkAreas: 1.25, minimap: false, bestKey: 'zamboni.best.v1.playoff' },
 ];
 
 export const SIM = {
@@ -133,7 +134,6 @@ export const VEHICLE = {
   leverRate: 4,
   gaugeSweep: (256 * Math.PI) / 180,
   gaugeSmoothing: 5,
-  waterTankRinkAreas: 1.25,
   defaultBrush: [-0.75, 0.05],
   brushExtendRate: 1.5,
   brushSpinRate: 14,
@@ -172,6 +172,15 @@ export const RENDER = {
 export const MODELS = {
   zamboni: 'models/zamboni.glb',
   arena: 'models/arena.glb',
+};
+
+export const MENU_CAMERA = {
+  radiusX: 21,
+  radiusZ: 8,
+  height: 5.5,
+  lookHeight: 1,
+  orbitRate: 0.035,
+  fov: 55,
 };
 
 export const HUD = {

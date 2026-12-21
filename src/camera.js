@@ -9,6 +9,7 @@ export class CameraRig {
     this.pitch = 0;
     this.stand = 0;
     this.recentering = false;
+    this.sensitivity = 1;
     this.reattach();
   }
 
@@ -30,8 +31,8 @@ export class CameraRig {
 
     if (mouse.x || mouse.y) {
       this.recentering = false;
-      this.yaw -= mouse.x * CAMERA.mouseSensitivity;
-      this.pitch -= mouse.y * CAMERA.mouseSensitivity;
+      this.yaw -= mouse.x * CAMERA.mouseSensitivity * this.sensitivity;
+      this.pitch -= mouse.y * CAMERA.mouseSensitivity * this.sensitivity;
     } else if (this.recentering) {
       const k = Math.exp(-CAMERA.recenterRate * dt);
       this.yaw *= k;

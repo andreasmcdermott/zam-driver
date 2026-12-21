@@ -2,7 +2,9 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { COLLISION, GATE, ICE, LEVELS, MODELS, RENDER, SIM, START, VEHICLE } from './config.js';
+import { COLLISION, GATE, GOAL, ICE, LEVELS, MENU_CAMERA, MODELS, RENDER, SIM, START } from './config.js';
+import { Menu } from './menu.js';
+import { loadSettings, saveSettings } from './settings.js';
 import { BoardMarks } from './boardMarks.js';
 import { Gate } from './gate.js';
 import { IceSurface } from './ice.js';
@@ -50,8 +52,15 @@ const input = new Input(renderer.domElement);
 const hud = new Hud(ice);
 const audio = new GameAudio();
 
+const menuCamera = new THREE.PerspectiveCamera(MENU_CAMERA.fov, window.innerWidth / window.innerHeight, 0.1, 400);
+const settings = loadSettings();
+
 const ui = {
-  title: document.getElementById('title'),
+  pauseLevel: document.getElementById('pause-level'),
+  fullscreen: document.getElementById('setting-fullscreen'),
+  sound: document.getElementById('setting-sound'),
+  volume: document.getElementById('setting-volume'),
+  sensitivity: document.getElementById('setting-sensitivity'),
   lookHint: document.getElementById('hud-look-hint'),
   titleBest: document.getElementById('title-best'),
   levels: document.getElementById('level-select'),
@@ -59,7 +68,6 @@ const ui = {
   resultsContinue: document.getElementById('results-continue'),
   resultsRestart: document.getElementById('results-restart'),
   resultsLevels: document.getElementById('results-levels'),
-  startButton: document.getElementById('start-button'),
   results: document.getElementById('results'),
   resultsStars: document.getElementById('results-stars'),
   resultsGrade: document.getElementById('results-grade'),
@@ -71,6 +79,8 @@ const ui = {
 
 const game = {
   phase: 'title',
+  paused: false,
+  lowWaterWarned: false,
   crashed: false,
   lastDentToast: -Infinity,
   level: loadLevel(),
@@ -87,15 +97,24 @@ const describeBest = (best) =>
   best ? `Best: ${'★'.repeat(best.stars)} · ${formatTime(best.time)} · ${Math.round(best.efficiency * 100)}% efficient` : '';
 const percent = (fraction) => `${+(fraction * 100).toFixed(1)}%`;
 
+const waterLeft = () => Math.max(0, 1 - ice.paintedCount / (ice.totalCells * game.level.tankRinkAreas));
+const isPlaying = () => ['ready', 'running', 'exit', 'extra'].includes(game.phase);
+
 function renderLevels() {
   ui.levels.replaceChildren(
     ...LEVELS.map((level) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = level === game.level ? 'level selected' : 'level';
-      button.textContent = `${level.name} · ${percent(level.coverage)}`;
-      button.addEventListener('click', (e) => {
-        e.stopPropagation();
+      const details = [
+        `${percent(level.coverage)} coverage`,
+        `Water for ${Math.ceil((level.coverage / level.tankRinkAreas) * 100)}% efficiency`,
+        level.minimap ? 'Minimap' : 'No minimap',
+      ];
+      const name = document.createElement('strong');
+      name.textContent = level.name;
+      button.append(name, ...details.map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+      button.addEventListener('click', () => {
         game.level = level;
         saveLevel(level);
         renderLevels();
@@ -103,26 +122,96 @@ function renderLevels() {
       return button;
     }),
   );
-  ui.titleBest.textContent = describeBest(loadBest(game.level));
+  ui.titleBest.textContent = describeBest(loadBest(game.level)) || 'No finished run on this difficulty yet';
 }
 renderLevels();
 
-function dismissTitle() {
-  if (game.phase !== 'title') return;
-  game.phase = 'ready';
-  ui.title.classList.add('hidden');
-  hud.setStarted();
-  hud.toast('Drive out onto the ice');
-  audio.start();
+function applySettings() {
+  audio.setMuted(!settings.sound);
+  audio.setVolume(settings.volume);
+  rig.sensitivity = settings.sensitivity;
+  ui.sound.checked = settings.sound;
+  ui.volume.value = Math.round(settings.volume * 100);
+  ui.volume.disabled = !settings.sound;
+  ui.sensitivity.value = Math.round(settings.sensitivity * 100);
+  ui.fullscreen.checked = !!document.fullscreenElement;
+  ui.fullscreen.disabled = !document.fullscreenEnabled;
 }
 
-ui.startButton.addEventListener('click', () => {
-  dismissTitle();
-  input.requestLock();
+function changeSetting(key, value) {
+  settings[key] = value;
+  saveSettings(settings);
+  applySettings();
+}
+
+ui.sound.addEventListener('change', () => changeSetting('sound', ui.sound.checked));
+ui.volume.addEventListener('input', () => changeSetting('volume', ui.volume.value / 100));
+ui.sensitivity.addEventListener('input', () => changeSetting('sensitivity', ui.sensitivity.value / 100));
+ui.fullscreen.addEventListener('change', () => {
+  const request = ui.fullscreen.checked ? document.documentElement.requestFullscreen() : document.exitFullscreen();
+  request.catch(() => applySettings());
 });
+document.addEventListener('fullscreenchange', applySettings);
+applySettings();
+
+function releasePointer() {
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function enterPlay() {
+  game.paused = false;
+  menu.close();
+  audio.setPaused(false);
+  audio.start();
+  document.activeElement?.blur();
+  input.requestLock();
+}
+
+function startGame() {
+  restart();
+  game.phase = 'ready';
+  hud.setStarted();
+  hud.toast('Drive out onto the ice');
+  enterPlay();
+}
+
+function pause() {
+  if (!isPlaying() || game.paused) return;
+  game.paused = true;
+  ui.pauseLevel.textContent = `${game.level.name} · ${percent(ice.coverage)} done`;
+  audio.setPaused(true);
+  menu.show('pause');
+  releasePointer();
+}
+
+function showMainMenu() {
+  restart();
+  game.phase = 'title';
+  game.paused = false;
+  audio.setPaused(false);
+  renderLevels();
+  menu.show('main');
+  releasePointer();
+}
+
+const menu = new Menu(document.getElementById('menu'), {
+  start: startGame,
+  resume: enterPlay,
+  restart: startGame,
+  quit: showMainMenu,
+});
+menu.show('main');
+
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement) pause();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause();
+});
+
 ui.resultsContinue.addEventListener('click', () => keepGoing());
-ui.resultsRestart.addEventListener('click', () => restart());
-ui.resultsLevels.addEventListener('click', () => showLevels());
+ui.resultsRestart.addEventListener('click', () => startGame());
+ui.resultsLevels.addEventListener('click', () => showMainMenu());
 input.onGesture(() => audio.start());
 
 function restart() {
@@ -133,23 +222,15 @@ function restart() {
   game.time = 0;
   game.conditionerDown = false;
   game.patchNoticeShown = false;
+  game.lowWaterWarned = false;
   game.perfect = false;
   game.crashed = false;
   game.lastDentToast = -Infinity;
   boardMarks.clear();
   game.result = null;
   game.resurfacing = false;
-  if (game.phase !== 'title') game.phase = 'ready';
   ui.results.classList.add('hidden');
   ice.update(game.simTime, true);
-}
-
-function showLevels() {
-  restart();
-  game.phase = 'title';
-  renderLevels();
-  ui.title.classList.remove('hidden');
-  if (document.pointerLockElement) document.exitPointerLock();
 }
 
 function keepGoing() {
@@ -157,7 +238,7 @@ function keepGoing() {
   game.phase = 'extra';
   ui.results.classList.add('hidden');
   hud.toast('Keep going — 100% is out there');
-  input.requestLock();
+  enterPlay();
 }
 
 function finish() {
@@ -178,7 +259,19 @@ function finish() {
   ui.resultsDistance.textContent = `${result.distance.toFixed(0)} m`;
   ui.resultsBest.textContent = isNew ? 'New personal best!' : describeBest(best);
   ui.results.classList.remove('hidden');
-  if (document.pointerLockElement) document.exitPointerLock();
+  releasePointer();
+}
+
+function checkWater() {
+  const water = waterLeft();
+  if (water <= 0 && game.phase === 'running') {
+    failRun('Out of water', 'The tank ran dry before the sheet was done. Overlap less.');
+  } else if (water <= 0 && game.phase === 'extra') {
+    failRun('Tank empty', 'The level was already done. Nothing left to lay down.');
+  } else if (water < GOAL.lowWaterWarning && !game.lowWaterWarned && game.phase === 'running') {
+    game.lowWaterWarned = true;
+    hud.toast('Water is running low');
+  }
 }
 
 function checkFinish() {
@@ -204,6 +297,13 @@ function checkFinish() {
 }
 
 input.onAction((action) => {
+  if (action === 'pause') {
+    if (menu.back()) return;
+    if (game.paused) enterPlay();
+    else pause();
+    return;
+  }
+  if (menu.open || game.phase === 'title') return;
   switch (action) {
     case 'conditioner':
       game.conditionerDown = !game.conditionerDown;
@@ -220,16 +320,14 @@ input.onAction((action) => {
       hud.toggleVisible();
       break;
     case 'mute':
-      hud.toast(audio.toggleMute() ? 'Sound off' : 'Sound on');
+      changeSetting('sound', !settings.sound);
+      hud.toast(settings.sound ? 'Sound on' : 'Sound off');
       break;
     case 'restart':
-      restart();
+      startGame();
       break;
     case 'continue':
       keepGoing();
-      break;
-    case 'levels':
-      showLevels();
       break;
   }
 });
@@ -239,7 +337,7 @@ function handleWallContact() {
   if (!hit || game.phase === 'finished' || game.phase === 'title') return;
   if (hit.speed >= COLLISION.crashSpeed) {
     if (hit.boards) boardMarks.addDent(hit.x, hit.z, hit.nx, hit.nz, 1.3);
-    crash();
+    failRun('Crashed into the boards', 'Too hard, too straight. Run over.');
   } else if (hit.speed >= COLLISION.dentSpeed) {
     if (hit.boards) boardMarks.addDent(hit.x, hit.z, hit.nx, hit.nz, 0.4 + 0.25 * hit.speed);
     if (game.simTime - game.lastDentToast > COLLISION.dentToastSeconds) {
@@ -251,29 +349,27 @@ function handleWallContact() {
   }
 }
 
-function crash() {
+function failRun(title, note) {
   game.phase = 'finished';
   game.crashed = true;
   game.result = null;
-  ui.resultsTitle.textContent = 'Crashed into the boards';
+  ui.resultsTitle.textContent = title;
   ui.resultsContinue.hidden = true;
   renderStars(ui.resultsStars, 0);
-  ui.resultsGrade.textContent = 'Too hard, too straight. Run over.';
+  ui.resultsGrade.textContent = note;
   ui.resultsTime.textContent = formatTime(game.time);
   ui.resultsEfficiency.textContent = `${Math.round(ice.efficiency * 100)}%`;
   ui.resultsDistance.textContent = `${zamboni.distance.toFixed(0)} m`;
   ui.resultsBest.textContent = `Coverage reached: ${percent(ice.coverage)}`;
   ui.results.classList.remove('hidden');
-  if (document.pointerLockElement) document.exitPointerLock();
+  releasePointer();
 }
 
 const IDLE_KEYS = { forward: false, back: false, left: false, right: false, brake: true };
 
 function simStep(dt) {
   let keys = input.keys;
-  const throttle = keys.forward || keys.back;
-  if (throttle && game.phase === 'title') dismissTitle();
-  if (game.phase === 'finished') keys = IDLE_KEYS;
+  if (!isPlaying()) keys = IDLE_KEYS;
 
   const c0 = zamboni.conditionerWorld();
   zamboni.step(dt, keys);
@@ -287,7 +383,7 @@ function simStep(dt) {
     if (!game.conditionerDown) hud.toast('Gate closed — press E to lower the conditioner');
   }
 
-  game.resurfacing = game.conditionerDown && game.phase !== 'finished' && zamboni.speed > ICE.minPaintSpeed;
+  game.resurfacing = game.conditionerDown && isPlaying() && waterLeft() > 0 && zamboni.speed > ICE.minPaintSpeed;
   if (game.resurfacing) {
     const c1 = zamboni.conditionerWorld();
     const f = zamboni.forward();
@@ -298,6 +394,7 @@ function simStep(dt) {
   game.simTime += dt;
   if (game.phase === 'running' || game.phase === 'exit' || game.phase === 'extra') game.time += dt;
   checkFinish();
+  checkWater();
 }
 
 function snapshot() {
@@ -307,6 +404,11 @@ function snapshot() {
     finished: game.phase === 'finished',
     coverage: ice.coverage,
     level: game.level.id,
+    paused: game.paused,
+    menu: menu.view,
+    water: waterLeft(),
+    waterLow: waterLeft() < GOAL.lowWaterWarning,
+    minimap: game.level.minimap,
     crashed: game.crashed,
     goalLabel: game.phase === 'exit' ? 'Reached — exit by the gate' : `${percent(game.level.coverage)} · ${game.level.name}`,
     efficiency: ice.efficiency,
@@ -325,7 +427,7 @@ function snapshot() {
 
 function renderFrame(frameDt, alpha, force = false) {
   zamboni.conditionerDown = game.conditionerDown;
-  zamboni.readings.water = 1 - ice.paintedCount / (ice.totalCells * VEHICLE.waterTankRinkAreas);
+  zamboni.readings.water = waterLeft();
   zamboni.readings.snow = ice.coverage;
   zamboni.updateVisuals(alpha, frameDt, game.simTime);
   gate.update(frameDt);
@@ -333,7 +435,7 @@ function renderFrame(frameDt, alpha, force = false) {
   ui.lookHint.textContent = input.lockBlocked
     ? 'Mouse capture is blocked in this window — drag to look around'
     : 'Click to capture the mouse and look around';
-  ui.lookHint.classList.toggle('hidden', input.locked || game.phase === 'title' || game.phase === 'finished');
+  ui.lookHint.classList.toggle('hidden', input.locked || !isPlaying() || game.paused);
   lighting.followTarget(zamboni.root.position);
   ice.update(game.simTime, force);
   hud.update(snapshot(), zamboni, game.simTime, force);
@@ -343,8 +445,15 @@ function renderFrame(frameDt, alpha, force = false) {
     game.impact = 0;
   }
   scene.updateMatrixWorld();
-  ice.renderMirror(renderer, scene, rig.camera);
-  renderer.render(scene, rig.camera);
+  let camera = rig.camera;
+  if (game.phase === 'title') {
+    const angle = performance.now() * 0.001 * MENU_CAMERA.orbitRate;
+    menuCamera.position.set(Math.cos(angle) * MENU_CAMERA.radiusX, MENU_CAMERA.height, Math.sin(angle) * MENU_CAMERA.radiusZ);
+    menuCamera.lookAt(0, MENU_CAMERA.lookHeight, 0);
+    camera = menuCamera;
+  }
+  ice.renderMirror(renderer, scene, camera);
+  renderer.render(scene, camera);
 }
 
 let accumulator = 0;
@@ -354,7 +463,7 @@ function frame() {
   const now = performance.now() / 1000;
   const frameDt = Math.min(now - last, SIM.maxFrameDt);
   last = now;
-  accumulator += frameDt;
+  accumulator = game.paused ? 0 : accumulator + frameDt;
   while (accumulator >= SIM.fixedDt) {
     simStep(SIM.fixedDt);
     accumulator -= SIM.fixedDt;
@@ -365,6 +474,8 @@ function frame() {
 function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   rig.setAspect(window.innerWidth / window.innerHeight);
+  menuCamera.aspect = window.innerWidth / window.innerHeight;
+  menuCamera.updateProjectionMatrix();
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   ice.resizeMirror(size.x, size.y);
 }
@@ -424,7 +535,7 @@ window.__game = {
   },
   fillCoverage(fraction) {
     ice.fillCoverage(fraction, game.simTime);
-    if (game.phase === 'title') dismissTitle();
+    if (game.phase === 'title') startGame();
     checkFinish();
     ice.update(game.simTime, true);
     return snapshot();
@@ -436,8 +547,11 @@ window.__game = {
     renderFrame(dt, 1, true);
     return snapshot();
   },
-  restart,
-  start: dismissTitle,
+  restart: startGame,
+  start: startGame,
+  pause,
+  resume: enterPlay,
+  menu,
   scene,
   renderer,
   zamboni,

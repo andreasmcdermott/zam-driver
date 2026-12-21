@@ -19,6 +19,8 @@ export class Hud {
       coverageBar: $('hud-coverage-bar'),
       time: $('hud-time'),
       efficiency: $('hud-efficiency'),
+      water: $('hud-water'),
+      minimapPanel: $('hud-minimap-panel'),
       speed: $('hud-speed'),
       conditioner: $('hud-conditioner'),
       brush: $('hud-brush'),
@@ -78,6 +80,9 @@ export class Hud {
       this.el.coverageBar.style.width = `${Math.min(cov, 100)}%`;
       this.el.time.textContent = formatTime(state.time);
       this.el.efficiency.textContent = `${Math.round(state.efficiency * 100)}%`;
+      this.el.water.textContent = `${Math.ceil(state.water * 100)}%`;
+      this.el.water.classList.toggle('warn', state.waterLow);
+      this.el.minimapPanel.classList.toggle('hidden', !state.minimap);
       this.el.speed.textContent = Math.round(Math.abs(state.speed) * 3.6);
       const down = state.conditionerDown;
       this.el.conditioner.textContent = down ? 'Conditioner down' : 'Conditioner up';
@@ -87,7 +92,7 @@ export class Hud {
       this.el.brush.classList.toggle('down', state.brushOut);
       this.el.brush.classList.toggle('idle', !state.brushOut);
     }
-    if (force || now - this.lastMap > 1 / HUD.minimapHz) {
+    if (state.minimap && (force || now - this.lastMap > 1 / HUD.minimapHz)) {
       this.lastMap = now;
       this.#drawMinimap(zamboni, force);
     }

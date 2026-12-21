@@ -21,6 +21,26 @@ export class GameAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.paused = false;
+    this.volume = 0.8;
+  }
+
+  get #gain() {
+    return this.muted || this.paused ? 0 : this.volume;
+  }
+
+  #applyGain() {
+    if (this.ctx) this.master.gain.setTargetAtTime(this.#gain, this.ctx.currentTime, 0.1);
+  }
+
+  setVolume(volume) {
+    this.volume = volume;
+    this.#applyGain();
+  }
+
+  setPaused(paused) {
+    this.paused = paused;
+    this.#applyGain();
   }
 
   start() {
@@ -34,7 +54,7 @@ export class GameAudio {
     this.ctx = ctx;
 
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.8;
+    this.master.gain.value = this.#gain;
     this.master.connect(ctx.destination);
 
     const engineFilter = ctx.createBiquadFilter();
@@ -92,13 +112,7 @@ export class GameAudio {
 
   setMuted(muted) {
     this.muted = muted;
-    if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(muted ? 0 : 0.8, this.ctx.currentTime, 0.1);
-  }
-
-  toggleMute() {
-    this.setMuted(!this.muted);
-    return this.muted;
+    this.#applyGain();
   }
 
   update(speed, resurfacing) {

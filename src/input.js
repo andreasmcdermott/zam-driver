@@ -18,7 +18,8 @@ const ACTION_KEYS = {
   KeyM: 'mute',
   KeyR: 'restart',
   KeyK: 'continue',
-  KeyL: 'levels',
+  KeyP: 'pause',
+  Escape: 'pause',
 };
 
 const EMPTY = () => ({ forward: false, back: false, left: false, right: false, brake: false });
@@ -127,7 +128,7 @@ export class Input {
   }
 
   #onKey(e, down) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.target && e.target.tagName === 'INPUT' && e.code !== 'Escape') return;
     const drive = DRIVE_KEYS[e.code];
     if (drive) {
       this.keyboard[drive] = down;
