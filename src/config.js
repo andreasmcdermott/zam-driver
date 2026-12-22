@@ -191,3 +191,14 @@ export const HUD = {
   minimapScale: 4,
   minimapHz: 6,
 };
+
+export const SHARE = {
+  fov: 45,
+  back: 8,
+  side: 3.5,
+  height: 3.6,
+  lookAhead: 2,
+  lookHeight: 1,
+  wallMargin: 1.5,
+  trailSpacing: 0.5,
+};

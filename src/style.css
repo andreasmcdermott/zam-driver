@@ -352,6 +352,22 @@ input:disabled { opacity: .4; cursor: default; }
 .best { font-size: 14px; color: var(--accent); }
 .results-actions { margin-top: 22px; }
 #results-grade:empty { display: none; }
+#results:not(.failed) .results-actions button:not(.primary) { grid-column: auto; }
+#results.failed #results-share { display: none; }
+
+#share { background: rgb(2 11 25 / 78%); }
+.share-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; width: min(100%, 720px); }
+.share-poster canvas { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); }
+.share-side { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.share-side h2 { margin-bottom: 12px; }
+.share-side button { justify-content: flex-start; }
+.share-side .primary { justify-content: center; }
+.icon-button { position: absolute; top: 18px; right: 18px; min-height: 0; width: 40px; height: 40px; padding: 0; justify-content: center !important; border-color: transparent; background: none; }
+.share-status { min-height: 1.4em; font-size: 14px; color: var(--accent); }
+@media (max-width: 640px) {
+  .share-card { grid-template-columns: 1fr; gap: 18px; }
+  .share-poster { width: min(100%, 250px); margin: 0 auto; }
+}
 #results.board-crash {
   background: linear-gradient(90deg, rgb(2 11 25 / 86%), transparent 60%);
   -webkit-backdrop-filter: none;

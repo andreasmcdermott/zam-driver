@@ -47,6 +47,11 @@
       <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></symbol>
       <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 4v6h6M4.4 10a8 8 0 1 1 .3 5"/></symbol>
       <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 20h14"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1m2 3.700a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 12H3l7-7m-7 7 7 7"/></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
       <symbol id="i-meter" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14" r="1"/></symbol>
@@ -162,7 +167,24 @@
         <p id="results-best" class="best"></p>
         <div class="results-actions">
           <button id="results-restart" type="button" class="primary"><svg aria-hidden="true"><use href="#i-restart"/></svg>Again <kbd>R</kbd></button>
+          <button id="results-share" type="button"><svg aria-hidden="true"><use href="#i-share"/></svg>Share</button>
           <button id="results-levels" type="button"><svg aria-hidden="true"><use href="#i-exit"/></svg>Menu</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="share" class="overlay hidden">
+      <section class="card wide share-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
+        <div id="share-poster" class="share-poster"></div>
+        <div class="share-side">
+          <button id="share-close" type="button" class="icon-button" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+          <h2 id="share-title">Share</h2>
+          <button id="share-x" type="button" class="primary">Post on X</button>
+          <button id="share-native" type="button"><svg aria-hidden="true"><use href="#i-share"/></svg>Share…</button>
+          <button id="share-link" type="button"><svg aria-hidden="true"><use href="#i-link"/></svg>Copy link</button>
+          <button id="share-copy" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy image</button>
+          <button id="share-download" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg>Download poster</button>
+          <p id="share-status" class="share-status" role="status"></p>
         </div>
       </section>
     </div>

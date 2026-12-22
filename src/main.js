@@ -2,7 +2,8 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { COLLISION, GATE, GOAL, ICE, LEVELS, MENU_CAMERA, MODELS, RENDER, SIM, START } from './config.js';
+import { COLLISION, GATE, GOAL, ICE, LEVELS, MENU_CAMERA, MODELS, RENDER, SHARE, SIM, START } from './config.js';
+import { buildPoster, captureHero as captureShareHero, toBlob } from './share.js';
 import { Menu } from './menu.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { BoardMarks } from './boardMarks.js';
@@ -105,6 +106,7 @@ const game = {
   resurfacing: false,
   impact: 0,
   result: null,
+  trail: [],
   models: { zamboni: 'loading', arena: 'loading' },
 };
 
@@ -242,6 +244,89 @@ document.addEventListener('visibilitychange', () => {
 
 ui.resultsRestart.addEventListener('click', () => startGame());
 ui.resultsLevels.addEventListener('click', () => showMainMenu());
+
+const share = {
+  root: document.getElementById('share'),
+  poster: document.getElementById('share-poster'),
+  status: document.getElementById('share-status'),
+  native: document.getElementById('share-native'),
+  blob: null,
+  text: '',
+  url: '',
+  get open() {
+    return !this.root.classList.contains('hidden');
+  },
+  close() {
+    this.root.classList.add('hidden');
+  },
+  file() {
+    return new File([this.blob], 'fresh-sheet.png', { type: 'image/png' });
+  },
+  async say(action, done) {
+    try {
+      await action();
+      this.status.textContent = done;
+    } catch (error) {
+      if (error.name !== 'AbortError') this.status.textContent = 'That did not work in this browser';
+    }
+  },
+};
+
+function captureHero() {
+  const render = (camera) => {
+    ice.renderMirror(renderer, scene, camera, false);
+    renderer.render(scene, camera);
+  };
+  return captureShareHero(renderer, render, { x: zamboni.x, z: zamboni.z, heading: zamboni.heading });
+}
+
+async function openShare() {
+  const result = game.result;
+  if (!result) return;
+  const hero = game.hero || captureHero();
+  share.url = location.origin + location.pathname;
+  share.text = `Laid a fresh sheet in ${formatTime(result.time)} on ${game.level.name}: ${'★'.repeat(result.stars)} ${result.grade}.`;
+  const poster = await buildPoster({
+    hero,
+    ice,
+    trail: game.trail,
+    level: game.level,
+    result,
+    coverage: ice.coverage,
+    site: location.host,
+  });
+  share.blob = await toBlob(poster);
+  share.poster.replaceChildren(poster);
+  share.status.textContent = '';
+  share.native.hidden = !navigator.canShare?.({ files: [share.file()] });
+  share.root.classList.remove('hidden');
+}
+
+document.getElementById('results-share').addEventListener('click', openShare);
+document.getElementById('share-close').addEventListener('click', () => share.close());
+share.root.addEventListener('click', (event) => {
+  if (event.target === share.root) share.close();
+});
+document.getElementById('share-x').addEventListener('click', () => {
+  const query = new URLSearchParams({ text: share.text, url: share.url });
+  window.open(`https://x.com/intent/post?${query}`, '_blank', 'noopener');
+});
+share.native.addEventListener('click', () =>
+  share.say(() => navigator.share({ files: [share.file()], text: share.text, url: share.url }), ''),
+);
+document.getElementById('share-link').addEventListener('click', () =>
+  share.say(() => navigator.clipboard.writeText(share.url), 'Link copied'),
+);
+document.getElementById('share-copy').addEventListener('click', () =>
+  share.say(() => navigator.clipboard.write([new ClipboardItem({ 'image/png': share.blob })]), 'Image copied'),
+);
+document.getElementById('share-download').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(share.blob);
+  link.download = 'fresh-sheet.png';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
 input.onGesture(() => audio.start());
 
 function restart() {
@@ -259,8 +344,12 @@ function restart() {
   game.lastDentToast = -Infinity;
   boardMarks.clear();
   game.result = null;
+  game.trail = [];
+  game.hero = null;
+  game.heroPending = false;
   game.resurfacing = false;
   ui.results.classList.add('hidden');
+  share.close();
   ice.update(game.simTime, true);
 }
 
@@ -310,6 +399,7 @@ function checkFinish() {
   if (ice.hasUnwashedPatch(game.level.largestPatchAllowed)) game.patchLeft = true;
   if (!game.patchLeft) {
     game.phase = 'exit';
+    game.heroPending = true;
     gate.open = true;
     zamboni.gateOpen = true;
     hud.toast('Goal reached — the gate is open, drive out to finish');
@@ -321,6 +411,7 @@ function checkFinish() {
 
 input.onAction((action) => {
   if (action === 'pause') {
+    if (share.open) return share.close();
     if (menu.back()) return;
     if (game.paused) enterPlay();
     else pause();
@@ -414,7 +505,12 @@ function simStep(dt) {
   }
 
   game.simTime += dt;
-  if (game.phase === 'running' || game.phase === 'exit') game.time += dt;
+  if (game.phase === 'running' || game.phase === 'exit') {
+    game.time += dt;
+    const trail = game.trail;
+    const n = trail.length;
+    if (!n || Math.hypot(zamboni.x - trail[n - 2], zamboni.z - trail[n - 1]) >= SHARE.trailSpacing) trail.push(zamboni.x, zamboni.z);
+  }
   checkFinish();
   checkWater();
 }
@@ -492,6 +588,10 @@ function renderFrame(frameDt, alpha, force = false) {
     game.impact = 0;
   }
   scene.updateMatrixWorld();
+  if (game.heroPending) {
+    game.heroPending = false;
+    game.hero = captureHero();
+  }
   const camera = title ? menuCamera : crash.active ? crash.camera : rig.camera;
   ice.renderMirror(renderer, scene, camera, title);
   renderer.render(scene, camera);
