@@ -203,6 +203,15 @@ export const SHARE = {
   trailSpacing: 0.5,
 };
 
+export const OBSTACLE = {
+  height: 0.75,
+  kickHeight: 0.2,
+  railHeight: 0.05,
+  filletRadius: 1.2,
+  boardSink: 0.1,
+  meshCell: 0.1,
+};
+
 export const DAILY = {
   buildRangeX: [-17, 27],
   entryX: -26,
@@ -218,4 +227,5 @@ export const DAILY = {
   edgeBand: 1.6,
   largestPatchAllowed: 1.5,
   bestKeyPrefix: 'zamboni.daily.v1.',
+  unlockKey: 'zamboni.daily.unlock',
 };

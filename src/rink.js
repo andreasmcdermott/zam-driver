@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GATE, RINK } from './config.js';
+import { GATE, OBSTACLE, RINK } from './config.js';
 
 export function roundedRectSignedDistance(x, z, hx = RINK.halfLength, hz = RINK.halfWidth, r = RINK.cornerRadius) {
   const qx = Math.abs(x) - (hx - r);
@@ -69,35 +69,29 @@ export function setObstacles(list) {
   obstacles = list;
 }
 
-function capsuleOffset(o, x, z) {
+export function capsuleDistance(o, x, z) {
   const dx = o.bx - o.ax;
   const dz = o.bz - o.az;
   const span = dx * dx + dz * dz;
   const t = span ? Math.min(1, Math.max(0, ((x - o.ax) * dx + (z - o.az) * dz) / span)) : 0;
-  return { x: o.ax + dx * t - x, z: o.az + dz * t - z };
+  return Math.hypot(o.ax + dx * t - x, o.az + dz * t - z) - o.r;
 }
 
-export function capsuleDistance(o, x, z) {
-  const off = capsuleOffset(o, x, z);
-  return Math.hypot(off.x, off.z) - o.r;
+// Union of two solids that rounds the concave corner where they meet.
+function filletUnion(a, b, r) {
+  return Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
+}
+
+// Negative inside boards or obstacles, with filleted joints between them.
+export function solidDistance(x, z, list = obstacles) {
+  let d = -roundedRectSignedDistance(x, z);
+  for (const o of list) d = filletUnion(d, capsuleDistance(o, x, z), OBSTACLE.filletRadius);
+  return d;
 }
 
 // Negative inside the playable ice, positive inside boards or obstacles.
 export function playAreaDistance(x, z, list = obstacles) {
-  let d = roundedRectSignedDistance(x, z);
-  for (const o of list) d = Math.max(d, -capsuleDistance(o, x, z));
-  return d;
-}
-
-function obstacleContact(x, z, best) {
-  for (const o of obstacles) {
-    const off = capsuleOffset(o, x, z);
-    const len = Math.hypot(off.x, off.z);
-    const distance = o.r - len;
-    if (distance <= best.distance) continue;
-    best = len > 1e-6 ? { distance, x: off.x / len, z: off.z / len, boards: true } : { distance, x: 1, z: 0, boards: true };
-  }
-  return best;
+  return list.length ? -solidDistance(x, z, list) : roundedRectSignedDistance(x, z);
 }
 
 export function playAreaContact(x, z, gateOpen) {
@@ -114,5 +108,13 @@ export function playAreaContact(x, z, gateOpen) {
     }
   }
   const n = roundedRectNormal(x, z);
-  return obstacleContact(x, z, { distance: rink, x: n.x, z: n.z, boards: true });
+  const boards = { distance: rink, x: n.x, z: n.z, boards: true };
+  if (!obstacles.length) return boards;
+  const distance = playAreaDistance(x, z);
+  if (distance <= rink + 1e-4) return boards;
+  const e = 0.02;
+  const gx = playAreaDistance(x + e, z) - playAreaDistance(x - e, z);
+  const gz = playAreaDistance(x, z + e) - playAreaDistance(x, z - e);
+  const len = Math.hypot(gx, gz) || 1;
+  return { distance, x: gx / len, z: gz / len, boards: true };
 }

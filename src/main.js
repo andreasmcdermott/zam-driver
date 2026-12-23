@@ -228,6 +228,16 @@ function startDaily(variation = 0) {
 
 const reroll = () => startDaily(game.variation + 1);
 
+function dailyUnlocked() {
+  try {
+    if (new URLSearchParams(location.search).has('daily')) localStorage.setItem(DAILY.unlockKey, '1');
+    return localStorage.getItem(DAILY.unlockKey) === '1';
+  } catch {
+    return false;
+  }
+}
+document.getElementById('daily-start').hidden = !dailyUnlocked();
+
 function startGame() {
   if (!game.loaded) return;
   restart();
