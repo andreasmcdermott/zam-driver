@@ -207,7 +207,7 @@ export const OBSTACLE = {
   height: 1.0,
   kickHeight: 0.2,
   railHeight: 0.07,
-  filletRadius: 1.2,
+  filletRadius: 2.5,
   boardSink: 0.1,
   meshCell: 0.1,
 };
