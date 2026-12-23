@@ -353,6 +353,7 @@ input:disabled { opacity: .4; cursor: default; }
 .results-actions { margin-top: 22px; }
 #results-grade:empty { display: none; }
 #results:not(.failed) .results-actions button:not(.primary) { grid-column: auto; }
+#results:not(.failed) .results-actions button.wide-action:not(.primary), .main-actions .daily { grid-column: 1 / -1; }
 #results.failed #results-share { display: none; }
 
 #share { background: rgb(2 11 25 / 78%); }

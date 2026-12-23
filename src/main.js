@@ -2,7 +2,10 @@ import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { COLLISION, GATE, GOAL, ICE, LEVELS, MENU_CAMERA, MODELS, RENDER, SHARE, SIM, START } from './config.js';
+import { COLLISION, GATE, GOAL, ICE, LEVELS, MENU_CAMERA, MODELS, RENDER, SHARE, SIM, START, DAILY } from './config.js';
+import { generateDaily, todayKey } from './daily.js';
+import { Obstacles } from './obstacles.js';
+import { setObstacles } from './rink.js';
 import { buildPoster, captureHero as captureShareHero, toBlob } from './share.js';
 import { Menu } from './menu.js';
 import { loadSettings, saveSettings } from './settings.js';
@@ -47,6 +50,7 @@ scene.add(ice.mesh);
 
 const gate = new Gate();
 const boardMarks = new BoardMarks(scene);
+const obstacles = new Obstacles(scene);
 const zamboni = new Zamboni();
 zamboni.setModel(buildFallbackZamboni());
 scene.add(zamboni.root);
@@ -83,6 +87,8 @@ const ui = {
   resultsTitle: document.getElementById('results-title'),
   resultsRestart: document.getElementById('results-restart'),
   resultsLevels: document.getElementById('results-levels'),
+  resultsReroll: document.getElementById('results-reroll'),
+  pauseReroll: document.getElementById('pause-reroll'),
   results: document.getElementById('results'),
   resultsStars: document.getElementById('results-stars'),
   resultsGrade: document.getElementById('results-grade'),
@@ -107,6 +113,8 @@ const game = {
   impact: 0,
   result: null,
   trail: [],
+  variation: 0,
+  layoutKey: '',
   models: { zamboni: 'loading', arena: 'loading' },
 };
 
@@ -114,11 +122,12 @@ const describeBest = (best) =>
   best ? `Best: ${'★'.repeat(best.stars)} · ${formatTime(best.time)} · ${Math.round(best.efficiency * 100)}% efficient` : '';
 const percent = (fraction) => `${+(fraction * 100).toFixed(1)}%`;
 
-const waterLeft = () => Math.max(0, 1 - ice.paintedCount / (ice.totalCells * game.level.tankRinkAreas));
+const waterLeft = () => Math.max(0, 1 - ice.paintedCount / (ice.iceCells * game.level.tankRinkAreas));
 const isPlaying = () => ['ready', 'running', 'exit'].includes(game.phase);
 
 function selectLevel(level) {
   game.level = level;
+  game.standardLevel = level;
   for (const button of ui.levels.children) {
     button.setAttribute('aria-pressed', button.dataset.level === level.id);
   }
@@ -196,12 +205,35 @@ function enterPlay() {
   input.requestLock();
 }
 
+function applyLayout() {
+  const level = game.level;
+  const key = level.seed ?? '';
+  if (game.layoutKey === key) return;
+  game.layoutKey = key;
+  const list = level.obstacles ?? [];
+  setObstacles(list);
+  obstacles.set(list);
+  ice.setLayout(level.goalBand);
+  hud.lastMapClean = -1;
+}
+
+function startDaily(variation = 0) {
+  if (!game.loaded) return;
+  const date = todayKey();
+  game.variation = variation;
+  game.level = generateDaily(variation ? `${date}#${variation}` : date);
+  if (!variation) game.level.bestKey = DAILY.bestKeyPrefix + date;
+  startGame();
+}
+
+const reroll = () => startDaily(game.variation + 1);
+
 function startGame() {
   if (!game.loaded) return;
   restart();
   game.phase = 'ready';
   hud.setStarted();
-  hud.toast('Drive out onto the ice');
+  hud.toast(game.level.id === 'daily' ? `${game.variation ? `Variation ${game.variation}` : 'Daily Sheet'}: ${game.level.name}` : 'Drive out onto the ice');
   enterPlay();
 }
 
@@ -209,6 +241,7 @@ function pause() {
   if (!isPlaying() || game.paused) return;
   game.paused = true;
   ui.pauseLevel.textContent = game.level.name;
+  ui.pauseReroll.hidden = game.level.id !== 'daily';
   ui.pauseCoverage.textContent = percent(ice.coverage);
   ui.pauseTime.textContent = formatTime(game.time);
   ui.pauseWater.textContent = `${Math.ceil(waterLeft() * 100)}%`;
@@ -218,6 +251,7 @@ function pause() {
 }
 
 function showMainMenu() {
+  game.level = game.standardLevel;
   restart();
   game.phase = 'title';
   game.paused = false;
@@ -229,6 +263,8 @@ function showMainMenu() {
 
 const menu = new Menu(document.getElementById('menu'), {
   start: startGame,
+  daily: () => startDaily(),
+  reroll,
   resume: enterPlay,
   restart: startGame,
   quit: showMainMenu,
@@ -244,6 +280,7 @@ document.addEventListener('visibilitychange', () => {
 
 ui.resultsRestart.addEventListener('click', () => startGame());
 ui.resultsLevels.addEventListener('click', () => showMainMenu());
+ui.resultsReroll.addEventListener('click', reroll);
 
 const share = {
   root: document.getElementById('share'),
@@ -330,6 +367,7 @@ document.getElementById('share-download').addEventListener('click', () => {
 input.onGesture(() => audio.start());
 
 function restart() {
+  applyLayout();
   crash.clear();
   ice.reset();
   zamboni.reset(START.x, START.z, START.headingFacingPositiveX);
@@ -356,6 +394,7 @@ function restart() {
 function showResults() {
   ui.results.classList.toggle('board-crash', crash.active);
   ui.resultsLevel.textContent = game.level.name;
+  ui.resultsReroll.hidden = game.level.id !== 'daily';
   ui.results.classList.toggle('failed', game.crashed);
   ui.resultsStars.hidden = game.crashed;
   ui.results.scrollTop = 0;
@@ -440,6 +479,9 @@ input.onAction((action) => {
     case 'restart':
       startGame();
       break;
+    case 'reroll':
+      if (game.level.id === 'daily') reroll();
+      break;
   }
 });
 
@@ -518,7 +560,8 @@ function simStep(dt) {
 function goalLabel() {
   if (game.phase === 'exit') return 'Reached — exit by the gate';
   if (game.patchLeft && game.phase === 'running') return 'Missed patch left';
-  return `${percent(game.level.coverage)} · ${game.level.name}`;
+  if (game.level.goalKind === 'edges') return `${percent(game.level.coverage)} of the ice along walls`;
+  return `${percent(game.level.coverage)} · ${game.level.id === 'daily' ? game.level.theme : game.level.name}`;
 }
 
 function snapshot() {
@@ -529,6 +572,9 @@ function snapshot() {
     finished: game.phase === 'finished',
     coverage: ice.coverage,
     level: game.level.id,
+    levelName: game.level.name,
+    seed: game.level.seed ?? null,
+    obstacles: game.level.obstacles?.length ?? 0,
     paused: game.paused,
     menu: menu.view,
     water: waterLeft(),
@@ -714,6 +760,7 @@ window.__game = {
   },
   restart: startGame,
   start: startGame,
+  daily: startDaily,
   pause,
   resume: enterPlay,
   menu,

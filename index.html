@@ -52,6 +52,7 @@
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
       <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1m2 3.700a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+      <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v.1m6 5.900v.1M15 9v.1M9 15v.1m3-3.050v.1"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 12H3l7-7m-7 7 7 7"/></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
       <symbol id="i-meter" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14" r="1"/></symbol>
@@ -77,6 +78,7 @@
           <button type="button" class="primary" data-action="start">
             <svg aria-hidden="true"><use href="#i-play"/></svg>New game <kbd>Enter ↵</kbd>
           </button>
+          <button type="button" class="daily" data-action="daily"><svg aria-hidden="true"><use href="#i-dice"/></svg>Daily Sheet</button>
           <button type="button" data-action="help"><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
           <button type="button" data-action="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
         </nav>
@@ -94,6 +96,7 @@
         <nav class="menu-list">
           <button type="button" class="primary" data-action="resume"><svg aria-hidden="true"><use href="#i-play"/></svg>Resume <kbd>Esc</kbd></button>
           <button type="button" data-action="restart"><svg aria-hidden="true"><use href="#i-restart"/></svg>Restart run</button>
+          <button id="pause-reroll" type="button" data-action="reroll"><svg aria-hidden="true"><use href="#i-dice"/></svg>New variation <kbd>N</kbd></button>
           <button type="button" data-action="help"><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
           <button type="button" data-action="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
           <button type="button" data-action="quit"><svg aria-hidden="true"><use href="#i-exit"/></svg>Quit to menu</button>
@@ -167,6 +170,7 @@
         <p id="results-best" class="best"></p>
         <div class="results-actions">
           <button id="results-restart" type="button" class="primary"><svg aria-hidden="true"><use href="#i-restart"/></svg>Again <kbd>R</kbd></button>
+          <button id="results-reroll" type="button" class="wide-action"><svg aria-hidden="true"><use href="#i-dice"/></svg>New variation <kbd>N</kbd></button>
           <button id="results-share" type="button"><svg aria-hidden="true"><use href="#i-share"/></svg>Share</button>
           <button id="results-levels" type="button"><svg aria-hidden="true"><use href="#i-exit"/></svg>Menu</button>
         </div>

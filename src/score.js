@@ -27,6 +27,7 @@ export function saveLevel(level) {
 }
 
 export function loadBest(level) {
+  if (!level.bestKey) return null;
   try {
     const raw = localStorage.getItem(level.bestKey);
     return raw ? JSON.parse(raw) : null;
@@ -38,6 +39,7 @@ export function loadBest(level) {
 export function saveBestIfBetter(level, result) {
   const best = loadBest(level);
   if (best && best.score >= result.score) return { best, isNew: false };
+  if (!level.bestKey) return { best: null, isNew: false };
   try {
     localStorage.setItem(level.bestKey, JSON.stringify(result));
   } catch {

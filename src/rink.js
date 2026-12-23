@@ -63,6 +63,43 @@ export function canvasRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+let obstacles = [];
+
+export function setObstacles(list) {
+  obstacles = list;
+}
+
+function capsuleOffset(o, x, z) {
+  const dx = o.bx - o.ax;
+  const dz = o.bz - o.az;
+  const span = dx * dx + dz * dz;
+  const t = span ? Math.min(1, Math.max(0, ((x - o.ax) * dx + (z - o.az) * dz) / span)) : 0;
+  return { x: o.ax + dx * t - x, z: o.az + dz * t - z };
+}
+
+export function capsuleDistance(o, x, z) {
+  const off = capsuleOffset(o, x, z);
+  return Math.hypot(off.x, off.z) - o.r;
+}
+
+// Negative inside the playable ice, positive inside boards or obstacles.
+export function playAreaDistance(x, z, list = obstacles) {
+  let d = roundedRectSignedDistance(x, z);
+  for (const o of list) d = Math.max(d, -capsuleDistance(o, x, z));
+  return d;
+}
+
+function obstacleContact(x, z, best) {
+  for (const o of obstacles) {
+    const off = capsuleOffset(o, x, z);
+    const len = Math.hypot(off.x, off.z);
+    const distance = o.r - len;
+    if (distance <= best.distance) continue;
+    best = len > 1e-6 ? { distance, x: off.x / len, z: off.z / len, boards: true } : { distance, x: 1, z: 0, boards: true };
+  }
+  return best;
+}
+
 export function playAreaContact(x, z, gateOpen) {
   const rink = roundedRectSignedDistance(x, z);
   if (gateOpen) {
@@ -77,5 +114,5 @@ export function playAreaContact(x, z, gateOpen) {
     }
   }
   const n = roundedRectNormal(x, z);
-  return { distance: rink, x: n.x, z: n.z, boards: true };
+  return obstacleContact(x, z, { distance: rink, x: n.x, z: n.z, boards: true });
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ICE, MASK, RINK } from './config.js';
-import { canvasRoundedRect, isInsideRink, roundedRectShape, roundedRectSignedDistance } from './rink.js';
+import { canvasRoundedRect, playAreaDistance, roundedRectShape } from './rink.js';
 
 const HX = RINK.halfLength;
 const HZ = RINK.halfWidth;
@@ -29,18 +29,8 @@ export class IceSurface {
     this.nearBoards = new Uint8Array(n);
     this.clean = new Uint8Array(n);
     this.wetTime = new Float32Array(n).fill(NEVER);
-    this.totalCells = 0;
-    for (let j = 0; j < this.rows; j++) {
-      const z = -HZ + (j + 0.5) * this.cell;
-      for (let i = 0; i < this.cols; i++) {
-        const x = -HX + (i + 0.5) * this.cell;
-        if (isInsideRink(x, z)) {
-          this.inside[j * this.cols + i] = 1;
-          if (roundedRectSignedDistance(x, z) > -ICE.brushBoardBand) this.nearBoards[j * this.cols + i] = 1;
-          this.totalCells++;
-        }
-      }
-    }
+    this.goal = new Uint8Array(n);
+    this.setLayout();
 
     this.cleanCount = 0;
     this.paintedCount = 0;
@@ -63,6 +53,26 @@ export class IceSurface {
     this.mesh = this.#buildMesh();
   }
 
+  // goalBand limits the cells that count toward coverage to those within that distance of a wall.
+  setLayout(goalBand = Infinity) {
+    this.totalCells = 0;
+    this.iceCells = 0;
+    for (let j = 0; j < this.rows; j++) {
+      const z = -HZ + (j + 0.5) * this.cell;
+      for (let i = 0; i < this.cols; i++) {
+        const k = j * this.cols + i;
+        const d = playAreaDistance(-HX + (i + 0.5) * this.cell, z);
+        this.inside[k] = d <= 0 ? 1 : 0;
+        this.nearBoards[k] = d <= 0 && d > -ICE.brushBoardBand ? 1 : 0;
+        this.goal[k] = d <= 0 && d > -goalBand ? 1 : 0;
+        this.iceCells += this.inside[k];
+        this.totalCells += this.goal[k];
+      }
+    }
+    this.patchCheckedAt = -1;
+    this.reset();
+  }
+
   get coverage() {
     return this.totalCells ? this.cleanCount / this.totalCells : 0;
   }
@@ -80,7 +90,7 @@ export class IceSurface {
     for (let j = 0; j < this.rows && !found; j++) {
       for (let i = 0; i < cols; i++) {
         const k = j * cols + i;
-        if (!this.inside[k] || this.clean[k]) {
+        if (!this.goal[k] || this.clean[k]) {
           run[k] = 0;
           continue;
         }
@@ -110,17 +120,19 @@ export class IceSurface {
     this.reset();
     const target = Math.round(Math.min(Math.max(fraction, 0), 1) * this.totalCells);
     let filled = 0;
+    let painted = 0;
     for (let i = 0; i < this.cols && filled < target; i++) {
       for (let j = 0; j < this.rows && filled < target; j++) {
         const k = j * this.cols + i;
         if (!this.inside[k]) continue;
         this.clean[k] = 1;
         this.wetTime[k] = now;
-        filled++;
+        filled += this.goal[k];
+        painted++;
       }
     }
     this.cleanCount = filled;
-    this.paintedCount = filled;
+    this.paintedCount = painted;
     this.dirty = true;
   }
 
@@ -159,7 +171,7 @@ export class IceSurface {
         hits++;
         if (!this.clean[k]) {
           this.clean[k] = 1;
-          fresh++;
+          fresh += this.goal[k];
         }
         this.wetTime[k] = now;
       }

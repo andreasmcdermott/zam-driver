@@ -202,3 +202,20 @@ export const SHARE = {
   wallMargin: 1.5,
   trailSpacing: 0.5,
 };
+
+export const DAILY = {
+  buildRangeX: [-17, 27],
+  entryX: -26,
+  slotGap: 7,
+  minGap: 5.5,
+  wallRadius: 0.3,
+  wallSink: 0.15,
+  driveClearance: 1.5,
+  cleanReach: 2.5,
+  checkCell: 0.5,
+  maxUncleanable: 0.01,
+  maxAttempts: 40,
+  edgeBand: 1.6,
+  largestPatchAllowed: 1.5,
+  bestKeyPrefix: 'zamboni.daily.v1.',
+};

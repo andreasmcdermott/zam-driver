@@ -107,8 +107,9 @@ export class Hud {
       const rgba = (r, g, b, a) => (littleEndian ? (a << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | a) >>> 0;
       const used = rgba(53, 81, 112, 255);
       const clean = rgba(83, 225, 234, 255);
+      const idle = rgba(26, 42, 62, 255);
       for (let k = 0; k < px.length; k++) {
-        px[k] = ice.inside[k] ? (ice.clean[k] ? clean : used) : 0;
+        px[k] = ice.inside[k] ? (ice.clean[k] ? clean : ice.goal[k] ? used : idle) : 0;
       }
       this.offCtx.putImageData(this.offImage, 0, 0);
     }
